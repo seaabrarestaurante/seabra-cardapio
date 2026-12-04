@@ -2089,7 +2089,7 @@ function showScheduledPixPayment() {
       ${SeabraCheckout.feeMarkup(amounts,type,BRL)}
       <div class="cartline"><strong>Total do Pix</strong><strong>${BRL(amounts.total/100)}</strong></div>
     </div>
-    ${status === 'pago' ? '' : `<p class="small">Pague agora pelo aplicativo do seu banco. O restaurante vai confirmar o agendamento após conferir o pagamento. Se já pagou, aguarde a confirmação.</p>
+${status === 'pago' ? '' : `<p class="small"><strong>Forma de pagamento principal: Pix direto (QR Code / Copia e Cola).</strong> Pague agora pelo aplicativo do seu banco. O restaurante vai confirmar o agendamento após conferir o pagamento. Se já pagou, aguarde a confirmação.</p>
     <div id="pixQrCode" style="background:#fff;width:280px;max-width:100%;min-height:280px;margin:16px auto;padding:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"></div>
     <label for="pixPayloadText" style="display:block;margin-top:10px">Pix Copia e Cola</label>
     <textarea id="pixPayloadText" readonly style="width:100%;min-height:105px;margin-top:6px;padding:10px;border-radius:10px;color:#222;background:#fff"></textarea>
@@ -2821,4 +2821,11 @@ Promise.resolve().then(async()=>{
 @media(max-width:700px){.champions-grid{gap:6px}.champion-card{padding:6px}.champion-name{font-size:13px;overflow-wrap:anywhere}}
 .item img,.prodgallery img,.special-banner img,.champion-img,.champion-ph,#menu > .section:not(#s-espetinhos) > .item img{object-fit:contain;background:#fff;padding:6px}
 .prodgallery img{height:auto;min-height:220px}
+#menu > #s-espetinhos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 16px}
+#menu > #s-espetinhos > h2{grid-column:1/-1;margin:0}
+#menu > #s-espetinhos > .seabra-skewer-card{display:block;min-width:0;overflow:hidden;padding:0;border:1px solid #44372e;border-radius:14px;background:#211d1a}
+#menu > #s-espetinhos > .seabra-skewer-card .seabra-skewer-photo{width:100%;border-radius:0}
+#menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:10px}
+#menu > #s-espetinhos > .seabra-skewer-card h3{margin:0 0 5px;font-size:1rem}
+@media(max-width:420px){#menu > #s-espetinhos{gap:8px;padding:8px 10px}#menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:8px}#menu > #s-espetinhos > .seabra-skewer-card h3{font-size:.9rem}}
 </style></body></html>

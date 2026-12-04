@@ -146,9 +146,15 @@ async function ensureBillingSchema(e){
       action TEXT NOT NULL DEFAULT 'excluido'
     )`).run();
     const si=await db.prepare("PRAGMA table_info(billing_settlements)").all(),sc=new Set((si.results||[]).map(x=>x.name));
-    for(const [name,type,def] of [['payment_method','TEXT'," NOT NULL DEFAULT ''"],['fiscal_requested','INTEGER',' NOT NULL DEFAULT 0'],['fiscal_status','TEXT'," NOT NULL DEFAULT 'nao_solicitada'"],['fiscal_json','TEXT'," NOT NULL DEFAULT '{}'"]])if(!sc.has(name))await db.prepare('ALTER TABLE billing_settlements ADD COLUMN '+name+' '+type+def).run();
+    for(const [name,type,def] of [['payment_method','TEXT'," NOT NULL DEFAULT ''"],['fiscal_requested','INTEGER',' NOT NULL DEFAULT 0'],['fiscal_status','TEXT'," NOT NULL DEFAULT 'nao_solicitada'"],['fiscal_json','TEXT'," NOT NULL DEFAULT '{}'"]])if(!sc.has(name)){
+      try{await db.prepare('ALTER TABLE billing_settlements ADD COLUMN '+name+' '+type+def).run()}
+      catch(error){if(!/duplicate column name/i.test(String(error?.message||error)))throw error}
+    }
     const ci=await db.prepare("PRAGMA table_info(billing_companies)").all(),cc=new Set((ci.results||[]).map(x=>x.name));
-    for(const [name,type,def] of [['discount_enabled','INTEGER',' NOT NULL DEFAULT 0'],['discount_percent','REAL',' NOT NULL DEFAULT 0'],['discount_scope','TEXT'," NOT NULL DEFAULT 'none'"],['discount_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['pricing_mode','TEXT'," NOT NULL DEFAULT 'none'"],['fixed_meal_cents','INTEGER',' NOT NULL DEFAULT 0'],['fixed_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['company_menu_enabled','INTEGER',' NOT NULL DEFAULT 0']])if(!cc.has(name))await db.prepare('ALTER TABLE billing_companies ADD COLUMN '+name+' '+type+def).run();
+    for(const [name,type,def] of [['discount_enabled','INTEGER',' NOT NULL DEFAULT 0'],['discount_percent','REAL',' NOT NULL DEFAULT 0'],['discount_scope','TEXT'," NOT NULL DEFAULT 'none'"],['discount_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['pricing_mode','TEXT'," NOT NULL DEFAULT 'none'"],['fixed_meal_cents','INTEGER',' NOT NULL DEFAULT 0'],['fixed_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['company_menu_enabled','INTEGER',' NOT NULL DEFAULT 0']])if(!cc.has(name)){
+      try{await db.prepare('ALTER TABLE billing_companies ADD COLUMN '+name+' '+type+def).run()}
+      catch(error){if(!/duplicate column name/i.test(String(error?.message||error)))throw error}
+    }
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_cnpj ON billing_companies(cnpj)").run();
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_code ON billing_companies(code)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_billing_employees_company ON billing_employees(company_key,active,name)").run();
@@ -4245,7 +4251,7 @@ async function scheduledPixOrderResult(env, order, request, headers) {
 }
 
 const ORDER_TRACKING_SETTING='order_tracking_settings';
-const defaultOrderTrackingSettings=()=>({enabled:true,base_minutes:25,minutes_per_order:4});
+const defaultOrderTrackingSettings=()=>({enabled:false,base_minutes:25,minutes_per_order:4});
 async function readOrderTrackingSettings(db){
   await T({ORDER_DB:db});
   const saved=await db.prepare('SELECT value_json FROM app_settings WHERE setting_key=?').bind(ORDER_TRACKING_SETTING).first();
