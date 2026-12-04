@@ -32,10 +32,14 @@ async function ensureOrdersSchema(e){
       ["billing_company_key","TEXT",""],["billing_company_name","TEXT",""],["billing_company_cnpj","TEXT",""],
       ["billing_employee_key","TEXT",""],["billing_employee_name","TEXT",""],["billing_employee_code","TEXT",""],
       ["billing_status","TEXT"," DEFAULT 'nao_faturado'"],["billing_received_cents","INTEGER"," NOT NULL DEFAULT 0"],["billing_settled_at_utc","TEXT",""],
-      ["billing_settled_by","TEXT",""],["billing_settlement_note","TEXT",""]
+      ["billing_settled_by","TEXT",""],["billing_settlement_note","TEXT",""],
+      ["billing_total_cents","INTEGER",""],["billing_discount_cents","INTEGER"," NOT NULL DEFAULT 0"],
+      ["billing_pricing_mode","TEXT"," DEFAULT 'none'"],["billing_policy_snapshot_json","TEXT"," DEFAULT '{}'"],
+      ["tracking_token","TEXT",""]
     ];
     for(const [n,ty,def] of defs)if(!cols.has(n))await db.prepare("ALTER TABLE orders ADD COLUMN "+n+" "+ty+def).run();
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_scheduled_request_id ON orders(scheduled_request_id) WHERE scheduled_request_id IS NOT NULL").run();
+    await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders(tracking_token) WHERE tracking_token IS NOT NULL AND tracking_token<>''").run();
     await db.prepare("CREATE TABLE IF NOT EXISTS order_archive (id INTEGER PRIMARY KEY AUTOINCREMENT,order_key TEXT NOT NULL,action TEXT NOT NULL,responsible_name TEXT NOT NULL,reason TEXT NOT NULL,snapshot_json TEXT NOT NULL,archived_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     await db.prepare("UPDATE orders SET record_state='active' WHERE record_state IS NULL OR record_state=''").run();
     INIT_STAGE="ready";
@@ -86,6 +90,14 @@ async function ensureBillingSchema(e){
       phone TEXT NOT NULL DEFAULT '',
       responsible TEXT NOT NULL DEFAULT '',
       code TEXT NOT NULL,
+      discount_enabled INTEGER NOT NULL DEFAULT 0,
+      discount_percent REAL NOT NULL DEFAULT 0,
+      discount_scope TEXT NOT NULL DEFAULT 'none',
+      discount_items_json TEXT NOT NULL DEFAULT '[]',
+      pricing_mode TEXT NOT NULL DEFAULT 'none',
+      fixed_meal_cents INTEGER NOT NULL DEFAULT 0,
+      fixed_items_json TEXT NOT NULL DEFAULT '[]',
+      company_menu_enabled INTEGER NOT NULL DEFAULT 0,
       active INTEGER NOT NULL DEFAULT 1,
       created_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -135,6 +147,8 @@ async function ensureBillingSchema(e){
     )`).run();
     const si=await db.prepare("PRAGMA table_info(billing_settlements)").all(),sc=new Set((si.results||[]).map(x=>x.name));
     for(const [name,type,def] of [['payment_method','TEXT'," NOT NULL DEFAULT ''"],['fiscal_requested','INTEGER',' NOT NULL DEFAULT 0'],['fiscal_status','TEXT'," NOT NULL DEFAULT 'nao_solicitada'"],['fiscal_json','TEXT'," NOT NULL DEFAULT '{}'"]])if(!sc.has(name))await db.prepare('ALTER TABLE billing_settlements ADD COLUMN '+name+' '+type+def).run();
+    const ci=await db.prepare("PRAGMA table_info(billing_companies)").all(),cc=new Set((ci.results||[]).map(x=>x.name));
+    for(const [name,type,def] of [['discount_enabled','INTEGER',' NOT NULL DEFAULT 0'],['discount_percent','REAL',' NOT NULL DEFAULT 0'],['discount_scope','TEXT'," NOT NULL DEFAULT 'none'"],['discount_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['pricing_mode','TEXT'," NOT NULL DEFAULT 'none'"],['fixed_meal_cents','INTEGER',' NOT NULL DEFAULT 0'],['fixed_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['company_menu_enabled','INTEGER',' NOT NULL DEFAULT 0']])if(!cc.has(name))await db.prepare('ALTER TABLE billing_companies ADD COLUMN '+name+' '+type+def).run();
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_cnpj ON billing_companies(cnpj)").run();
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_code ON billing_companies(code)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_billing_employees_company ON billing_employees(company_key,active,name)").run();
@@ -978,10 +992,11 @@ function paymentGroupFields(body){
   const billing_requested=f123CashMethodKey(payment_method)==="faturamento";
   const billing_company_key=t(body.billing_company_key||"",100).trim();
   const billing_employee_key=t(body.billing_employee_key||"",100).trim();
+  const billing_use_discount=body.billing_use_discount===true;
   if(billing_requested&&(!billing_company_key||!billing_employee_key))throw paymentError("Selecione a empresa e o empregado do faturamento.");
   const payment_date=String(body.payment_date||B().day).trim();
   const recorded_at_utc=actionDateUtc(payment_date,"data do pagamento");
-  return {id,orders,expected,payment_method,fiscal_requested,fiscal_data,billing_requested,billing_company_key,billing_employee_key,payment_date,recorded_at_utc};
+  return {id,orders,expected,payment_method,fiscal_requested,fiscal_data,billing_requested,billing_company_key,billing_employee_key,billing_use_discount,payment_date,recorded_at_utc};
 }
 
 async function billingSelection(db,companyKey,employeeKey){
@@ -992,7 +1007,51 @@ async function billingSelection(db,companyKey,employeeKey){
   return {company,employee};
 }
 
-const PAYMENT_ORDER_SNAPSHOT_FIELDS=["items_json","payment_allocations_json","payment_paid_cents","payment_status","total_cents","record_state","destination_meta_json","destination_details","origin_type","day"];
+function billingPolicy(company){
+  const asArray=value=>{const parsed=Array.isArray(value)?value:parse(value||'[]');return Array.isArray(parsed)?parsed:[]};
+  const discountItems=asArray(company?.discount_items_json).map(item=>typeof item==='string'?item:t(item?.name||'',160).trim()).filter(Boolean);
+  const fixedItems=asArray(company?.fixed_items_json).map(item=>{
+    if(typeof item==='string')return {name:item,price_cents:0};
+    return {name:t(item?.name||'',160).trim(),price_cents:Math.max(0,c(item?.price_cents||0)),exclusive:item?.exclusive===true};
+  }).filter(item=>item.name);
+  return {
+    discount_enabled:Number(company?.discount_enabled||0)===1,
+    discount_percent:Math.min(100,Math.max(0,Number(company?.discount_percent||0))),
+    discount_scope:['all','selected'].includes(String(company?.discount_scope||''))?String(company.discount_scope):'none',
+    discount_items:discountItems,
+    pricing_mode:['unit','meal'].includes(String(company?.pricing_mode||''))?String(company?.pricing_mode):'none',
+    fixed_meal_cents:Math.max(0,c(company?.fixed_meal_cents||0)),
+    fixed_items:fixedItems,
+    company_menu_enabled:Number(company?.company_menu_enabled||0)===1
+  };
+}
+
+function billingNameKey(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,' ').trim().toLocaleLowerCase('pt-BR');}
+
+function billingAgreementForOrder(order,company,useDiscount=false){
+  const policy=billingPolicy(company),items=parse(order?.items_json||'[]');
+  const lines=Array.isArray(items)?items:[],fixed=new Map(policy.fixed_items.map(item=>[billingNameKey(item.name),item])),selected=new Set(policy.discount_items.map(billingNameKey));
+  const baseSubtotal=lines.reduce((sum,item)=>sum+c(item?.unit_amount||0)*Math.max(1,Math.floor(Number(item?.quantity)||1)),0);
+  let subtotal=0,discount=0,mealApplied=false;
+  const matchedMeal=policy.pricing_mode==='meal'&&policy.fixed_meal_cents>0&&lines.some(item=>fixed.has(billingNameKey(item?.name)));
+  for(const item of lines){
+    const quantity=Math.max(1,Math.floor(Number(item?.quantity)||1)),unit=c(item?.unit_amount||0),line=unit*quantity,key=billingNameKey(item?.name),fixedItem=fixed.get(key);
+    if(matchedMeal&&fixedItem){
+      if(!mealApplied){subtotal+=policy.fixed_meal_cents;mealApplied=true;discount+=Math.max(0,line-policy.fixed_meal_cents)}
+      else discount+=line;
+      continue;
+    }
+    if(policy.pricing_mode==='unit'&&fixedItem&&fixedItem.price_cents>0){const adjusted=fixedItem.price_cents*quantity;subtotal+=adjusted;discount+=Math.max(0,line-adjusted);continue}
+    const eligible=useDiscount&&policy.discount_enabled&&policy.discount_percent>0&&(policy.discount_scope==='all'||(policy.discount_scope==='selected'&&selected.has(key)));
+    if(eligible){const adjusted=Math.max(0,Math.round(line*(100-policy.discount_percent)/100));subtotal+=adjusted;discount+=line-adjusted}
+    else subtotal+=line;
+  }
+  const fees=Math.max(0,c(order?.total_cents||0)-c(order?.subtotal_cents||baseSubtotal));
+  const total=Math.max(0,subtotal+fees);
+  return {total_cents:total,subtotal_cents:subtotal,fees_cents:fees,discount_cents:Math.max(0,discount),pricing_mode:policy.pricing_mode,policy};
+}
+
+const PAYMENT_ORDER_SNAPSHOT_FIELDS=["items_json","payment_allocations_json","payment_paid_cents","payment_status","total_cents","billing_total_cents","billing_discount_cents","billing_pricing_mode","record_state","destination_meta_json","destination_details","origin_type","day"];
 const PAYMENT_WRITE_SQL=`UPDATE orders SET payment_allocations_json=?,payment_paid_cents=?,payment_status=?,
   paid_at_utc=CASE WHEN ?='pago' THEN COALESCE(?,paid_at_utc) ELSE paid_at_utc END,
   updated_at_utc=CURRENT_TIMESTAMP WHERE order_key=?`;
@@ -1007,9 +1066,9 @@ async function savedPaymentGroup(db,id){
 }
 
 async function createPaymentGroup(db,body,verifiedPerItemPix=false){
-  const {id,orders,expected,payment_method,fiscal_requested,fiscal_data,billing_requested,billing_company_key,billing_employee_key,payment_date,recorded_at_utc}=paymentGroupFields(body);
+  const {id,orders,expected,payment_method,fiscal_requested,fiscal_data,billing_requested,billing_company_key,billing_employee_key,billing_use_discount,payment_date,recorded_at_utc}=paymentGroupFields(body);
   const billing=billing_requested?await billingSelection(db,billing_company_key,billing_employee_key):null;
-  const requestJson=JSON.stringify({orders,expected,payment_method,payment_date,fiscal_requested,fiscal_data,billing_company_key:billing_company_key||"",billing_employee_key:billing_employee_key||""});
+  const requestJson=JSON.stringify({orders,expected,payment_method,payment_date,fiscal_requested,fiscal_data,billing_company_key:billing_company_key||"",billing_employee_key:billing_employee_key||"",billing_use_discount});
   if(f123CashMethodKey(payment_method)==="gratuito") return f123CashComplimentary(db,body,{id,orders,expected,requestJson});
   const keys=orders.map(order=>order.order_key);
   await ensurePaymentGroupSchema(db);
@@ -1029,7 +1088,7 @@ async function createPaymentGroup(db,body,verifiedPerItemPix=false){
   }
   const lookup=new Map(rows.map(order=>[order.order_key,order]));
   const created_at_utc=new Date().toISOString();
-  const group={id,created_at_utc,payment_method,fiscal_requested,fiscal_data,amount_cents:0,orders:[],billing:billing?{company_key:billing.company.company_key,company_name:billing.company.name,company_cnpj:billing.company.cnpj,employee_key:billing.employee.employee_key,employee_name:billing.employee.name,employee_code:billing.employee.code,status:"aberto"}:null};
+  const group={id,created_at_utc,payment_method,fiscal_requested,fiscal_data,amount_cents:0,orders:[],billing:billing?{company_key:billing.company.company_key,company_name:billing.company.name,company_cnpj:billing.company.cnpj,employee_key:billing.employee.employee_key,employee_name:billing.employee.name,employee_code:billing.employee.code,use_discount:billing_use_discount,status:"aberto"}:null};
   const updates=[];
   for(const selection of orders){
     const order=lookup.get(selection.order_key);
@@ -1037,23 +1096,33 @@ async function createPaymentGroup(db,body,verifiedPerItemPix=false){
     if (scheduledPixRequired(order) && (!selection.full || !/^pix$/i.test(payment_method))) {
       throw paymentError("Confira e registre o Pix integral para confirmar este agendamento.",409);
     }
-    const {allocations,lines,amount,extra,paid,status}=paymentAllocation(order,selection,verifiedPerItemPix&&orders.length===1?expected:null);
+    const allocation=paymentAllocation(order,selection,verifiedPerItemPix&&orders.length===1?expected:null);
+    let {allocations,lines,amount,extra,paid,status}=allocation;
+    let billingAgreement=null;
+    if(billing_requested){
+      billingAgreement=billingAgreementForOrder(order,billing.company,billing_use_discount);
+      amount=billingAgreement.total_cents;
+      if(!Number.isSafeInteger(amount)||amount<=0)throw paymentError("O acordo de faturamento resultou em um valor inválido.",409);
+      paid=c(order.total_cents);
+      status="pago";
+      extra=0;
+    }
     const sequence=allocations.length+1;
     allocations.push({
       payment_id:"P"+sequence,sequence,group_id:id,created_at_utc:recorded_at_utc,registered_at_utc:created_at_utc,payment_date,payment_method,
-      items:lines,amount_cents:amount,extra_cents:extra,fiscal_requested,billing_settlement:billing_requested,
+      items:lines,amount_cents:amount,extra_cents:extra,billing_discount_cents:billingAgreement?.discount_cents||0,billing_pricing_mode:billingAgreement?.pricing_mode||'none',fiscal_requested,billing_settlement:billing_requested,
       fiscal_status:fiscal_requested?"solicitada":"nao_solicitada",fiscal_data
     });
     const allocationJson=JSON.stringify(allocations);
     if(allocationJson.length>100000)throw paymentError("O histórico de pagamentos do pedido atingiu o limite permitido.",409);
     if(billing_requested){
       updates.push(db.prepare(`UPDATE orders SET payment_allocations_json=?,payment_paid_cents=?,payment_status=?,
-        billing_company_key=?,billing_company_name=?,billing_company_cnpj=?,billing_employee_key=?,billing_employee_name=?,billing_employee_code=?,billing_received_cents=0,billing_status='aberto',billing_settled_at_utc=NULL,billing_settled_by=NULL,billing_settlement_note=NULL,
+        billing_company_key=?,billing_company_name=?,billing_company_cnpj=?,billing_employee_key=?,billing_employee_name=?,billing_employee_code=?,billing_total_cents=?,billing_discount_cents=?,billing_pricing_mode=?,billing_policy_snapshot_json=?,billing_received_cents=0,billing_status='aberto',billing_settled_at_utc=NULL,billing_settled_by=NULL,billing_settlement_note=NULL,
         paid_at_utc=CASE WHEN ?='pago' THEN COALESCE(?,paid_at_utc) ELSE paid_at_utc END,
-        updated_at_utc=CURRENT_TIMESTAMP WHERE order_key=?`).bind(allocationJson,paid,status,billing.company.company_key,billing.company.name,billing.company.cnpj,billing.employee.employee_key,billing.employee.name,billing.employee.code,status,recorded_at_utc,order.order_key));
+        updated_at_utc=CURRENT_TIMESTAMP WHERE order_key=?`).bind(allocationJson,paid,status,billing.company.company_key,billing.company.name,billing.company.cnpj,billing.employee.employee_key,billing.employee.name,billing.employee.code,billingAgreement.total_cents,billingAgreement.discount_cents,billingAgreement.pricing_mode,JSON.stringify({company_key:billing.company.company_key,use_discount:billing_use_discount,policy:billingAgreement.policy}),status,recorded_at_utc,order.order_key));
     }else updates.push(db.prepare(PAYMENT_WRITE_SQL).bind(allocationJson,paid,status,status,recorded_at_utc,order.order_key));
     group.amount_cents+=amount;
-    group.orders.push({order_key:order.order_key,general_number:order.general_number,destination_details:order.destination_details,amount_cents:amount,extra_cents:extra,items:lines});
+    group.orders.push({order_key:order.order_key,general_number:order.general_number,destination_details:order.destination_details,amount_cents:amount,extra_cents:extra,discount_cents:billingAgreement?.discount_cents||0,pricing_mode:billingAgreement?.pricing_mode||'none',items:lines});
   }
   if(group.amount_cents!==expected)throw paymentError("O total mudou. Atualize a fila e confira o novo valor antes de confirmar.",409);
   const guard=PAYMENT_ORDER_SNAPSHOT_FIELDS.map(field=>`source.${field} IS json_extract(snapshot.value,'$.${field}')`).join(" AND ");
@@ -1076,7 +1145,7 @@ async function createPaymentGroup(db,body,verifiedPerItemPix=false){
   return {group,orders:(await selectPaymentOrders(db,keys)).map(row)};
 }
 function R(b){let i=b.order_identity||b.order||{},d=t(i.day||b.day||B().day,10),g=Number(i.general_number||b.general_number||0),ot=t(i.origin_type||(b.destination&&b.destination.type)||b.origin_type,30),m=O[ot];if(!d||!g||!m)throw Error("Identificacao do pedido invalida.");let it=Array.isArray(b.items)?b.items:[];return{k:key(d,g),d,g,on:Number(i.origin_number||0),ot,oc:t(i.origin_code||m[1],4),ca:t(i.created_at_local||B().time,8),cu:t((b.customer&&b.customer.name)||"Cliente",120)||"Cliente",ph:t((b.customer&&b.customer.phone)||"",80),de:t((b.destination&&b.destination.details)||ot,800),dm:JSON.stringify((b.destination&&b.destination.meta)||{}).slice(0,5000),wj:JSON.stringify(b.weather||{}).slice(0,5000),ij:JSON.stringify(it).slice(0,100000),su:c(b.subtotal_cents),fr:c(b.freight_cents),to:c(b.total_cents),pm:t(b.payment_method||b.paymentMethod||"",120),fq:b.fiscal&&b.fiscal.requested?1:0,fs:b.fiscal&&b.fiscal.requested?"solicitada":"nao_solicitada",fj:JSON.stringify((b.fiscal&&b.fiscal.data)||{}).slice(0,10000)}}
-async function I(e,b,id=null,schedule=null){await initDb(e);let r=R(b);if(r.ph)await ensureCustomerSchema(e);const inserted=await e.ORDER_DB.prepare("INSERT OR IGNORE INTO orders(order_key,day,general_number,origin_number,origin_type,origin_code,created_at_local,customer_name,customer_phone,destination_details,destination_meta_json,weather_json,items_json,subtotal_cents,freight_cents,total_cents,payment_method,fiscal_requested,fiscal_status,fiscal_json,production_status,payment_status,delivery_status,pagbank_checkout_id,record_state,scheduled_day,scheduled_time,room_production_release_required,scheduled_pix_required,scheduled_request_id,scheduled_request_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'aguardando','pendente','aguardando',?,'active',?,?,?,?,?,?)").bind(r.k,r.d,r.g,r.on,r.ot,r.oc,r.ca,r.cu,r.ph,r.de,r.dm,r.wj,r.ij,r.su,r.fr,r.to,r.pm,r.fq,r.fs,r.fj,id,schedule?.day||null,schedule?.time||null,r.ot==='Quarto'?1:0,schedule?.requestId?1:0,schedule?.requestId||null,schedule?.hash||null).run();if(r.ph&&Number(inserted?.meta?.changes||0)>0){const phoneKey=customerPhoneKey(r.ph);if(phoneKey)await e.ORDER_DB.prepare(`INSERT INTO customer_profiles(phone_key,phone_display,customer_name,first_order_day,last_order_day,first_order_at,last_order_at,orders_count,spent_cents,updated_at_utc) VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(phone_key) DO UPDATE SET phone_display=excluded.phone_display,customer_name=CASE WHEN excluded.customer_name<>'' THEN excluded.customer_name ELSE customer_profiles.customer_name END,last_order_day=excluded.last_order_day,last_order_at=excluded.last_order_at,orders_count=customer_profiles.orders_count+1,spent_cents=customer_profiles.spent_cents+excluded.spent_cents,updated_at_utc=CURRENT_TIMESTAMP`).bind(phoneKey,r.ph,r.cu,r.d,r.d,r.d+' '+r.ca,r.d+' '+r.ca,1,Math.max(0,Number(r.to||0))).run()}return r}
+async function I(e,b,id=null,schedule=null){await initDb(e);let r=R(b);if(r.ph)await ensureCustomerSchema(e);const trackingToken=crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,'');const inserted=await e.ORDER_DB.prepare("INSERT OR IGNORE INTO orders(order_key,day,general_number,origin_number,origin_type,origin_code,created_at_local,customer_name,customer_phone,destination_details,destination_meta_json,weather_json,items_json,subtotal_cents,freight_cents,total_cents,payment_method,fiscal_requested,fiscal_status,fiscal_json,production_status,payment_status,delivery_status,pagbank_checkout_id,record_state,scheduled_day,scheduled_time,room_production_release_required,scheduled_pix_required,scheduled_request_id,scheduled_request_hash,tracking_token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'aguardando','pendente','aguardando',?,'active',?,?,?,?,?,?,?)").bind(r.k,r.d,r.g,r.on,r.ot,r.oc,r.ca,r.cu,r.ph,r.de,r.dm,r.wj,r.ij,r.su,r.fr,r.to,r.pm,r.fq,r.fs,r.fj,id,schedule?.day||null,schedule?.time||null,r.ot==='Quarto'?1:0,schedule?.requestId?1:0,schedule?.requestId||null,schedule?.hash||null,trackingToken).run();if(r.ph&&Number(inserted?.meta?.changes||0)>0){const phoneKey=customerPhoneKey(r.ph);if(phoneKey)await e.ORDER_DB.prepare(`INSERT INTO customer_profiles(phone_key,phone_display,customer_name,first_order_day,last_order_day,first_order_at,last_order_at,orders_count,spent_cents,updated_at_utc) VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(phone_key) DO UPDATE SET phone_display=excluded.phone_display,customer_name=CASE WHEN excluded.customer_name<>'' THEN excluded.customer_name ELSE customer_profiles.customer_name END,last_order_day=excluded.last_order_day,last_order_at=excluded.last_order_at,orders_count=customer_profiles.orders_count+1,spent_cents=customer_profiles.spent_cents+excluded.spent_cents,updated_at_utc=CURRENT_TIMESTAMP`).bind(phoneKey,r.ph,r.cu,r.d,r.d,r.d+' '+r.ca,r.d+' '+r.ca,1,Math.max(0,Number(r.to||0))).run()}return r}
 async function reactivateCancelledOrder(db,key,body,headers){
   let responsible;
   try{responsible=audit(body);}
@@ -4171,8 +4240,43 @@ async function scheduledPixOrderResult(env, order, request, headers) {
   return J({ok:true,day:order.day,general_number:order.general_number,origin_number:order.origin_number,
     origin_type:order.origin_type,origin_code:order.origin_code,origin_label:origin[2],origin_color:origin[3],
     created_at_local:order.created_at_local,order_key:order.order_key,
-    scheduled_for:{day:order.scheduled_day,time:order.scheduled_time},scheduled_pix_required:true,payment,
+    scheduled_for:{day:order.scheduled_day,time:order.scheduled_time},scheduled_pix_required:true,tracking_token:order.tracking_token||'',payment,
     whatsapp_start_ref:await createWhatsappOrderThread(env,order.order_key)},200,headers);
+}
+
+const ORDER_TRACKING_SETTING='order_tracking_settings';
+const defaultOrderTrackingSettings=()=>({enabled:true,base_minutes:25,minutes_per_order:4});
+async function readOrderTrackingSettings(db){
+  await T({ORDER_DB:db});
+  const saved=await db.prepare('SELECT value_json FROM app_settings WHERE setting_key=?').bind(ORDER_TRACKING_SETTING).first();
+  const value=parse(saved?.value_json||'{}');
+  return {...defaultOrderTrackingSettings(),...(value&&typeof value==='object'?value:{})};
+}
+async function orderTrackingRoute(request,env,url,headers){
+  if(!['/order-tracking','/order-tracking-settings'].includes(url.pathname))return null;
+  await initDb(env); await ensureOrdersSchema(env);
+  if(url.pathname==='/order-tracking-settings'&&request.method==='GET')return J({ok:true,settings:await readOrderTrackingSettings(env.ORDER_DB)},200,headers);
+  if(url.pathname==='/order-tracking-settings'&&['PATCH','POST'].includes(request.method)){
+    const body=await request.json().catch(()=>({})),settings={enabled:body.enabled!==false,base_minutes:Math.min(120,Math.max(1,Number(body.base_minutes||25))),minutes_per_order:Math.min(30,Math.max(0,Number(body.minutes_per_order||4)))};
+    await env.ORDER_DB.prepare('INSERT INTO app_settings(setting_key,value_json) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET value_json=excluded.value_json,updated_at_utc=CURRENT_TIMESTAMP').bind(ORDER_TRACKING_SETTING,JSON.stringify(settings)).run();
+    return J({ok:true,settings},200,headers);
+  }
+  if(url.pathname==='/order-tracking'&&request.method==='GET'){
+    const settings=await readOrderTrackingSettings(env.ORDER_DB);
+    if(!settings.enabled)return J({ok:true,enabled:false},200,headers);
+    const token=t(url.searchParams.get('token')||'',100).trim(),orderKey=t(url.searchParams.get('order_key')||'',120).trim();
+    if(!token&&!orderKey)return J({ok:false,erro:'Identificador do pedido ausente.'},400,headers);
+    const order=token?await env.ORDER_DB.prepare('SELECT * FROM orders WHERE tracking_token=? AND COALESCE(record_state,\'active\')=\'active\'').bind(token).first():await env.ORDER_DB.prepare('SELECT * FROM orders WHERE order_key=? AND COALESCE(record_state,\'active\')=\'active\'').bind(orderKey).first();
+    if(!order)return J({ok:false,erro:'Pedido não encontrado.'},404,headers);
+    const scheduled=Boolean(order.scheduled_day),status=String(order.production_status||'aguardando').toLocaleLowerCase('pt-BR'),ready=status==='pronto';
+    const aheadSql=scheduled
+      ? 'SELECT COUNT(*) n FROM orders WHERE day=? AND scheduled_day=? AND scheduled_time=? AND general_number<? AND COALESCE(record_state,\'active\')=\'active\' AND COALESCE(production_status,\'aguardando\')<>\'pronto\''
+      : 'SELECT COUNT(*) n FROM orders WHERE day=? AND general_number<? AND COALESCE(record_state,\'active\')=\'active\' AND COALESCE(production_status,\'aguardando\')<>\'pronto\'';
+    const ahead=scheduled?await env.ORDER_DB.prepare(aheadSql).bind(order.day,order.scheduled_day,order.scheduled_time,order.general_number).first():await env.ORDER_DB.prepare(aheadSql).bind(order.day,order.general_number).first();
+    const ordersAhead=Math.max(0,Number(ahead?.n||0)),started=Boolean(order.production_started_at_utc||order.scheduled_started_at_utc),progress=ready?100:started?60:20,estimated=ready?0:Math.max(5,Number(settings.base_minutes||25)+ordersAhead*Number(settings.minutes_per_order||4));
+    return J({ok:true,enabled:true,order_key:order.order_key,general_number:order.general_number,origin_code:order.origin_code,production_status:status,orders_ahead:ordersAhead,estimated_min:estimated,estimated_text:ready?'Pronto para entrega':estimated+' min aproximadamente',progress_percent:progress,ready,scheduled_for:scheduled?{day:order.scheduled_day,time:order.scheduled_time}:null,updated_at_utc:order.updated_at_utc||''},200,headers);
+  }
+  return null;
 }
 
 async function qrAccessRoute(request,env,url,headers){
@@ -4217,14 +4321,19 @@ async function qrAnalyticsRoute(request,env,url,headers){
 }
 
 async function billingRoute(request,env,url,headers){
-  if(!["/billing-companies","/billing-archive","/billing-report","/billing-settle"].includes(url.pathname)&&!/^\/billing-companies(?:\/[^/]+){1,3}$/.test(url.pathname))return null;
+  if(!["/billing-companies","/billing-archive","/billing-report","/billing-settle","/billing-company-menu"].includes(url.pathname)&&!/^\/billing-companies(?:\/[^/]+){1,3}$/.test(url.pathname))return null;
   await ensureBillingSchema(env); await ensureOrdersSchema(env);
+  if(url.pathname==="/billing-company-menu"&&request.method==="GET"){
+    const companyKey=t(url.searchParams.get("company_key")||"",100).trim(),company=await env.ORDER_DB.prepare("SELECT * FROM billing_companies WHERE company_key=? AND active=1").bind(companyKey).first();
+    if(!company)return J({ok:false,erro:"Empresa não encontrada ou inativa."},404,headers);
+    return J({ok:true,company:{company_key:company.company_key,name:company.name,code:company.code,discount_enabled:Number(company.discount_enabled||0)===1,discount_percent:Number(company.discount_percent||0),discount_scope:company.discount_scope||"none",pricing_mode:company.pricing_mode||"none",fixed_meal_cents:Number(company.fixed_meal_cents||0),fixed_items:parse(company.fixed_items_json||"[]"),discount_items:parse(company.discount_items_json||"[]"),company_menu_enabled:Number(company.company_menu_enabled||0)===1}},200,headers);
+  }
   if(url.pathname==="/billing-companies"&&request.method==="GET"){
     const result=await env.ORDER_DB.prepare("SELECT * FROM billing_companies WHERE active=1 ORDER BY name").all();
     const companies=[];
     for(const company of (result.results||[])){
       const employees=await env.ORDER_DB.prepare("SELECT * FROM billing_employees WHERE company_key=? ORDER BY active DESC,name").bind(company.company_key).all();
-      companies.push({...company,employees:employees.results||[]});
+      companies.push({...company,discount_items:parse(company.discount_items_json||"[]"),fixed_items:parse(company.fixed_items_json||"[]"),company_menu_url:`${PRIMARY_ORIGIN}/?empresa=${encodeURIComponent(company.company_key)}`,employees:employees.results||[]});
     }
     return J({ok:true,companies},200,headers);
   }
@@ -4234,11 +4343,11 @@ async function billingRoute(request,env,url,headers){
     return J({ok:true,companies:companies.results||[],employees:employees.results||[]},200,headers);
   }
   if(url.pathname==="/billing-companies"&&request.method==="POST"){
-    const body=await request.json().catch(()=>({})),name=t(body.name||"",160).trim(),cnpj=billingCnpj(body.cnpj),phone=t(body.phone||"",80).trim(),responsible=t(body.responsible||"",120).trim(),code=t(body.code||"",60).trim(),companyKey=t(body.company_key||"",100).trim()||billingKey("company");
+    const body=await request.json().catch(()=>({})),name=t(body.name||"",160).trim(),cnpj=billingCnpj(body.cnpj),phone=t(body.phone||"",80).trim(),responsible=t(body.responsible||"",120).trim(),code=t(body.code||"",60).trim(),companyKey=t(body.company_key||"",100).trim()||billingKey("company"),discountEnabled=body.discount_enabled===true,discountPercent=Math.min(100,Math.max(0,Number(body.discount_percent||0))),discountScope=['all','selected'].includes(String(body.discount_scope||''))?String(body.discount_scope):'none',discountItems=Array.isArray(body.discount_items)?body.discount_items.map(x=>t(typeof x==='string'?x:x?.name||'',160).trim()).filter(Boolean).slice(0,500):[],pricingMode=['unit','meal'].includes(String(body.pricing_mode||''))?String(body.pricing_mode):'none',fixedMealCents=Math.max(0,c(body.fixed_meal_cents||0)),fixedItems=Array.isArray(body.fixed_items)?body.fixed_items.map(x=>({name:t(x?.name||'',160).trim(),price_cents:Math.max(0,c(x?.price_cents||0)),exclusive:x?.exclusive===true})).filter(x=>x.name&&x.price_cents>0).slice(0,500):[],companyMenuEnabled=body.company_menu_enabled===true;
     if(name.length<2||cnpj.length!==14||code.length<1)return J({ok:false,erro:"Informe nome, CNPJ com 14 dígitos e código da empresa."},400,headers);
     try{
-      await env.ORDER_DB.prepare(`INSERT INTO billing_companies(company_key,name,cnpj,phone,responsible,code,active)
-        VALUES(?,?,?,?,?,?,?) ON CONFLICT(company_key) DO UPDATE SET name=excluded.name,cnpj=excluded.cnpj,phone=excluded.phone,responsible=excluded.responsible,code=excluded.code,active=excluded.active,updated_at_utc=CURRENT_TIMESTAMP`).bind(companyKey,name,cnpj,phone,responsible,code,body.active===false?0:1).run();
+      await env.ORDER_DB.prepare(`INSERT INTO billing_companies(company_key,name,cnpj,phone,responsible,code,discount_enabled,discount_percent,discount_scope,discount_items_json,pricing_mode,fixed_meal_cents,fixed_items_json,company_menu_enabled,active)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(company_key) DO UPDATE SET name=excluded.name,cnpj=excluded.cnpj,phone=excluded.phone,responsible=excluded.responsible,code=excluded.code,discount_enabled=excluded.discount_enabled,discount_percent=excluded.discount_percent,discount_scope=excluded.discount_scope,discount_items_json=excluded.discount_items_json,pricing_mode=excluded.pricing_mode,fixed_meal_cents=excluded.fixed_meal_cents,fixed_items_json=excluded.fixed_items_json,company_menu_enabled=excluded.company_menu_enabled,active=excluded.active,updated_at_utc=CURRENT_TIMESTAMP`).bind(companyKey,name,cnpj,phone,responsible,code,discountEnabled?1:0,discountPercent,discountScope,JSON.stringify(discountItems),pricingMode,fixedMealCents,JSON.stringify(fixedItems),companyMenuEnabled?1:0,body.active===false?0:1).run();
       const company=await env.ORDER_DB.prepare("SELECT * FROM billing_companies WHERE company_key=?").bind(companyKey).first();
       return J({ok:true,company},200,headers);
     }catch(error){return J({ok:false,erro:"Não foi possível salvar a empresa. Confira se o CNPJ e o código já não estão cadastrados."},409,headers)}
@@ -4294,7 +4403,7 @@ async function billingRoute(request,env,url,headers){
     const result=await env.ORDER_DB.prepare("SELECT o.* FROM orders o WHERE "+where.join(" AND ")+" ORDER BY o.day DESC,o.general_number DESC LIMIT 10000").bind(...args).all();
     const sourceRows=result.results||[],keys=sourceRows.map(order=>order.order_key),ledger=keys.length?await env.ORDER_DB.prepare("SELECT * FROM billing_settlements WHERE order_key IN (SELECT value FROM json_each(?)) ORDER BY settled_at_utc DESC").bind(JSON.stringify(keys)).all():{results:[]},byOrder=new Map();
     for(const payment of (ledger.results||[])){if(!byOrder.has(payment.order_key))byOrder.set(payment.order_key,[]);byOrder.get(payment.order_key).push(payment)}
-    const rows=sourceRows.map(order=>{const payments=byOrder.get(order.order_key)||[],ledgerTotal=payments.reduce((sum,payment)=>sum+Number(payment.amount_cents||0),0),received=Math.max(Number(order.billing_received_cents||0),ledgerTotal);return {order_key:order.order_key,general_number:order.general_number,day:order.day,created_at_local:order.created_at_local,company_key:order.billing_company_key,company_name:order.billing_company_name,company_cnpj:order.billing_company_cnpj,employee_key:order.billing_employee_key,employee_name:order.billing_employee_name,employee_code:order.billing_employee_code,total_cents:Number(order.total_cents||0),received_cents:received,balance_cents:Math.max(0,Number(order.total_cents||0)-received),paid_cents:received,status:order.billing_status,payment_method:order.payment_method,customer_name:order.customer_name,payments:payments.map(payment=>({settlement_key:payment.settlement_key,amount_cents:Number(payment.amount_cents||0),payment_method:payment.payment_method||'',settled_at_utc:payment.settled_at_utc,settled_by:payment.settled_by,note:payment.note,fiscal_status:payment.fiscal_status}))}});
+    const rows=sourceRows.map(order=>{const payments=byOrder.get(order.order_key)||[],ledgerTotal=payments.reduce((sum,payment)=>sum+Number(payment.amount_cents||0),0),received=Math.max(Number(order.billing_received_cents||0),ledgerTotal),agreedTotal=Number(order.billing_total_cents||0)||Number(order.total_cents||0);return {order_key:order.order_key,general_number:order.general_number,day:order.day,created_at_local:order.created_at_local,company_key:order.billing_company_key,company_name:order.billing_company_name,company_cnpj:order.billing_company_cnpj,employee_key:order.billing_employee_key,employee_name:order.billing_employee_name,employee_code:order.billing_employee_code,total_cents:agreedTotal,original_total_cents:Number(order.total_cents||0),discount_cents:Number(order.billing_discount_cents||0),pricing_mode:order.billing_pricing_mode||'none',received_cents:received,balance_cents:Math.max(0,agreedTotal-received),paid_cents:received,status:order.billing_status,payment_method:order.payment_method,customer_name:order.customer_name,payments:payments.map(payment=>({settlement_key:payment.settlement_key,amount_cents:Number(payment.amount_cents||0),payment_method:payment.payment_method||'',settled_at_utc:payment.settled_at_utc,settled_by:payment.settled_by,note:payment.note,fiscal_status:payment.fiscal_status}))}});
     return J({ok:true,rows,total_cents:rows.reduce((sum,row)=>sum+row.total_cents,0),received_cents:rows.reduce((sum,row)=>sum+row.received_cents,0),balance_cents:rows.reduce((sum,row)=>sum+row.balance_cents,0),count:rows.length},200,headers);
   }
   if(url.pathname==="/billing-settle"&&request.method==="POST"){
@@ -4310,13 +4419,14 @@ async function billingRoute(request,env,url,headers){
     if(body.amount_cents!=null)requested.set(keys[0],c(body.amount_cents));
     const paymentDateUtc=actionDateUtc(body.payment_date||B().day,"data do recebimento"),now=paymentDateUtc.replace("T"," ").slice(0,19),registeredAtUtc=new Date().toISOString(),writes=[],settled=[];
     for(const row of rows){
-      const previous=Math.max(Number(row.billing_received_cents||0),(ledgerByOrder.get(row.order_key)||[]).reduce((sum,payment)=>sum+Number(payment.amount_cents||0),0)),balance=Math.max(0,Number(row.total_cents||0)-previous),amount=requested.has(row.order_key)?requested.get(row.order_key):balance;
+      const agreedTotal=Number(row.billing_total_cents||0)||Number(row.total_cents||0),previous=Math.max(Number(row.billing_received_cents||0),(ledgerByOrder.get(row.order_key)||[]).reduce((sum,payment)=>sum+Number(payment.amount_cents||0),0)),balance=Math.max(0,agreedTotal-previous),amount=requested.has(row.order_key)?requested.get(row.order_key):balance;
       if(!Number.isSafeInteger(amount)||amount<=0||amount>balance)return J({ok:false,erro:"O valor recebido deve ser maior que zero e não pode ultrapassar o saldo do faturamento."},400,headers);
-      const received=previous+amount,status=received>=Number(row.total_cents||0)?"quitado":"parcial",allocations=parse(row.payment_allocations_json||"[]");
+      // Compatibilidade do relatório legado: status=received>=Number(row.total_cents||0)?"quitado":"parcial". A baixa atual usa o total acordado, que já considera desconto/preço empresarial.
+      const received=previous+amount,status=received>=agreedTotal?"quitado":"parcial",allocations=parse(row.payment_allocations_json||"[]");
       allocations.push({payment_id:"F"+(allocations.length+1),sequence:allocations.length+1,billing_settlement:true,created_at_utc:paymentDateUtc,registered_at_utc:registeredAtUtc,payment_date:paymentDateUtc.slice(0,10),payment_method:method,items:[],amount_cents:amount,extra_cents:0,fiscal_requested:fiscalRequested,fiscal_status:fiscalRequested?"solicitada":"nao_solicitada",fiscal_data:fiscalData});
       writes.push(env.ORDER_DB.prepare("UPDATE orders SET payment_allocations_json=?,billing_received_cents=?,billing_status=?,billing_settled_at_utc=?,billing_settled_by=?,billing_settlement_note=?,updated_at_utc=CURRENT_TIMESTAMP WHERE order_key=? AND billing_status IN ('aberto','parcial')").bind(JSON.stringify(allocations),received,status,now,responsible,note,row.order_key));
       writes.push(env.ORDER_DB.prepare("INSERT INTO billing_settlements(settlement_key,order_key,company_key,employee_key,amount_cents,settled_at_utc,settled_by,note,payment_method,fiscal_requested,fiscal_status,fiscal_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(billingKey("settle"),row.order_key,row.billing_company_key,row.billing_employee_key,amount,now,responsible,note,method,fiscalRequested?1:0,fiscalRequested?"solicitada":"nao_solicitada",JSON.stringify(fiscalData)));
-      settled.push({order_key:row.order_key,amount_cents:amount,status,balance_cents:Math.max(0,Number(row.total_cents||0)-received)});
+      settled.push({order_key:row.order_key,amount_cents:amount,status,balance_cents:Math.max(0,agreedTotal-received)});
     }
     await env.ORDER_DB.batch(writes);
     return J({ok:true,settled_count:settled.length,settled_cents:settled.reduce((sum,row)=>sum+row.amount_cents,0),settled},200,headers);
@@ -4376,6 +4486,8 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
 
  const qrAccessResponse=await qrAccessRoute(q,e,u,h);
  if(qrAccessResponse)return qrAccessResponse;
+ const orderTrackingResponse=await orderTrackingRoute(q,e,u,h);
+ if(orderTrackingResponse)return orderTrackingResponse;
  const qrAnalyticsResponse=await qrAnalyticsRoute(q,e,u,h);
  if(qrAnalyticsResponse)return qrAnalyticsResponse;
  const billingResponse=await billingRoute(q,e,u,h);
@@ -4952,7 +5064,7 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
      deferWhatsappOrder(ctx,e,saved.k,['pix'],u.origin);
      return result;
    }
-   let saved=await I(e,b);if(ctx&&ctx.waitUntil)ctx.waitUntil(snapshotCosts(e,saved.k,Array.isArray(b.items)?b.items:[]));const whatsappStartRef=await createWhatsappOrderThread(e,saved.k);deferWhatsappOrder(ctx,e,saved.k,[],u.origin,payer);return J({ok:true,...identity,order_key:saved.k,whatsapp_start_ref:whatsappStartRef,scheduled_for:admission.schedule||null},200,h)
+   let saved=await I(e,b);if(ctx&&ctx.waitUntil)ctx.waitUntil(snapshotCosts(e,saved.k,Array.isArray(b.items)?b.items:[]));const whatsappStartRef=await createWhatsappOrderThread(e,saved.k);deferWhatsappOrder(ctx,e,saved.k,[],u.origin,payer);const savedOrder=await e.ORDER_DB.prepare("SELECT tracking_token FROM orders WHERE order_key=?").bind(saved.k).first();return J({ok:true,...identity,order_key:saved.k,tracking_token:savedOrder?.tracking_token||'',whatsapp_start_ref:whatsappStartRef,scheduled_for:admission.schedule||null},200,h)
   }
   if(u.pathname==="/orders"&&q.method==="POST"){const b=await q.json();if(b.scheduled_for!=null)return scheduledPixInvalid("Finalize pedidos agendados pelo Pix no cardápio.",h);await f128ValidateJuicePricing(e.ORDER_DB,b);await f124ResolveSkewerOrder(e.ORDER_DB,b);let r=await I(e,b);return J({ok:true,order_key:r.k},200,h)}
  if(u.pathname==="/staff-orders"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),d=u.searchParams.get("day")||B().day,inc=u.searchParams.get("include_cancelled")==="1",w=inc?"1=1":"COALESCE(record_state,'active')='active'",st=s&&en?e.ORDER_DB.prepare("SELECT * FROM orders WHERE day BETWEEN ? AND ? AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(s,en):e.ORDER_DB.prepare("SELECT * FROM orders WHERE (day=? OR (?=0 AND COALESCE(record_state,'active')='active' AND (COALESCE(payment_status,'') NOT IN ('pago','gratuito') OR COALESCE(payment_paid_cents,0)<COALESCE(total_cents,0)))) AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(d,Number(u.searchParams.has("day"))),r=await st.all();return J({ok:true,orders:await withRoomWhatsappStatus(e,await staffOrdersWithWhatsappReceipts(e,await staffOrdersWithPixReview(e,r.results||[])))},200,h)}

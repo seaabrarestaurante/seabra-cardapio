@@ -988,6 +988,8 @@ data.Extras = (data.Extras || []).map(item => item[0] === 'Salada de alface com 
 accomp.splice(1, 2, 'Salada Tomate e Alface');
 const checkoutQrOrigin=SeabraCheckout.origin(location.search);
 const checkoutHotelQr=SeabraCheckout.hotelCard(location.search,location.hash);
+const companyBillingKey=String(new URLSearchParams(location.search).get('empresa')||'').trim();
+let companyBillingPolicy=null;
 const seabraQrCodeId=checkoutHotelQr?'card-hotel':checkoutQrOrigin?.type==='Mesa'?'mesa-'+checkoutQrOrigin.table:checkoutQrOrigin?.type==='Balcao'?'balcao-1':'';
 let seabraQrAccessId='';
 function seabraGetQrAccessId(){
@@ -1014,7 +1016,7 @@ function seabraDestinationMetaForSubmit(destination,amount){
   const accessOrigin=checkoutHotelQr?'card-hotel':checkoutQrOrigin?(checkoutQrOrigin.type==='Mesa'?'qr-mesa':'qr-balcao'):'site-direto';
   const qrMeta=seabraQrCodeId?{qr_code:seabraQrCodeId,qr_access_id:seabraQrAccessId||seabraGetQrAccessId()}:{};
   const tableMeta=checkoutQrOrigin?.type==='Mesa'?{qr_table:checkoutQrOrigin.table,table_number:checkoutQrOrigin.table,table_label:`Mesa ${checkoutQrOrigin.table}`}:{};
-  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...tableMeta,...qrMeta}},amount);
+  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...tableMeta,...qrMeta,...(companyBillingKey?{company_menu_key:companyBillingKey}:{})}},amount);
 }
 if(checkoutQrOrigin||checkoutHotelQr){
   const originLabel=document.createElement('p');
@@ -1023,6 +1025,7 @@ if(checkoutQrOrigin||checkoutHotelQr){
   document.querySelector('.status')?.after(originLabel);
 }
 seabraTrackQrAccess();
+loadCompanyBillingMenu().then(()=>render());
 function firstImg(v){return Array.isArray(v)?v[0]:v}
 function ensureMerceariaTab(){
   const sec=document.getElementById('merceariaSection');
@@ -1033,6 +1036,21 @@ function ensureMerceariaTab(){
 
 function menuAvailabilityKey(name){return String(name||'').trim()}
 function isMenuAvailable(name){return menuAvailability[menuAvailabilityKey(name)]!==false}
+async function loadCompanyBillingMenu(){
+  if(!companyBillingKey)return;
+  try{
+    const response=await fetch(PAGBANK_WORKER_URL+'/billing-company-menu?company_key='+encodeURIComponent(companyBillingKey));
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw Error(result.erro||'Não foi possível carregar o cardápio empresarial.');
+    companyBillingPolicy=result.company||null;
+    const items=Array.isArray(companyBillingPolicy?.fixed_items)?companyBillingPolicy.fixed_items:[];
+    if(companyBillingPolicy?.company_menu_enabled&&items.length){
+      data['Itens negociados da empresa']=items.map(item=>[String(item.name||'').trim(),Math.max(0,Number(item.price_cents||0))/100,'Preço negociado para faturamento.','','']);
+    }
+    const title=companyBillingPolicy?.name?'Cardápio empresarial — '+companyBillingPolicy.name:'Cardápio empresarial';
+    const note=document.createElement('p');note.textContent=title+' · Os itens fora do acordo continuam disponíveis e serão cobrados normalmente no Caixa.';note.style.cssText='display:block;margin:10px 16px;padding:12px 14px;border:1px solid #927047;border-radius:10px;background:#352619;color:#f3c887;font-weight:700';document.querySelector('.status')?.after(note);
+  }catch(error){console.warn(error)}
+}
 function findMenuItemByName(name){
   const n=String(name||'').trim().toLowerCase();
   for(const items of Object.values(data||{})){
@@ -2047,11 +2065,10 @@ function scheduledWhatsAppMessage(ticket) {
 }
 
 function openScheduledWhatsApp() {
-  if (!seabraScheduledTicket?.whatsapp_start_ref) {
-    alert('O WhatsApp automático ainda não está disponível para este pedido. Use o QR Code exibido nesta tela.');
-    return;
-  }
-  window.open(seabraOrderWhatsAppUrl(scheduledWhatsAppMessage(seabraScheduledTicket)), '_blank', 'noopener,noreferrer');
+  if (!seabraScheduledTicket) return;
+  const message = scheduledWhatsAppMessage(seabraScheduledTicket) +
+    '\n\nEstou enviando esta mensagem para receber o QR Code Pix do agendamento.';
+  window.open(seabraOrderWhatsAppUrl(message), '_blank', 'noopener,noreferrer');
 }
 
 function showScheduledPixPayment() {
@@ -2073,11 +2090,11 @@ function showScheduledPixPayment() {
       <div class="cartline"><strong>Total do Pix</strong><strong>${BRL(amounts.total/100)}</strong></div>
     </div>
     ${status === 'pago' ? '' : `<p class="small">Pague agora pelo aplicativo do seu banco. O restaurante vai confirmar o agendamento após conferir o pagamento. Se já pagou, aguarde a confirmação.</p>
-    <div id="pixQrCode" style="width:280px;max-width:100%;margin:16px auto"></div>
+    <div id="pixQrCode" style="background:#fff;width:280px;max-width:100%;min-height:280px;margin:16px auto;padding:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"></div>
     <label for="pixPayloadText" style="display:block;margin-top:10px">Pix Copia e Cola</label>
     <textarea id="pixPayloadText" readonly style="width:100%;min-height:105px;margin-top:6px;padding:10px;border-radius:10px;color:#222;background:#fff"></textarea>
     <button type="button" onclick="copyPixCode()" style="margin-top:10px">Copiar código Pix</button>
-    ${ticket.whatsapp_start_ref ? '<button type="button" onclick="openScheduledWhatsApp()" style="margin-top:10px;background:#198754">Receber QR Code no WhatsApp</button><p class="small">Toque no botão e envie a mensagem aberta para autorizar o envio do QR Code Pix ao seu WhatsApp.</p>' : ''}`}
+    <button type="button" onclick="openScheduledWhatsApp()" style="margin-top:10px;background:#198754">Receber QR Code no WhatsApp</button><p class="small">Toque no botão e envie a mensagem aberta. Se o envio automático ainda não estiver configurado, a conversa será aberta para o restaurante responder manualmente.</p>`}
   `;
   sheet.querySelector('[data-scheduled-pix-number]').textContent = number;
   sheet.querySelector('[data-scheduled-pix-time]').textContent = schedule;
@@ -2134,7 +2151,7 @@ async function submitScheduledPix(dest, allowDuplicate=false) {
       throw Error('O código Pix do agendamento não ficou disponível. Atualize o cardápio e tente novamente.');
     }
     seabraScheduledTicket = {amounts,type:dest.type,schedule,status:payment.status,code:payment.pix_code,
-      qrImage:payment.qr_image,number:String(number).padStart(3,'0'),whatsapp_start_ref:order.whatsapp_start_ref||''};
+      qrImage:payment.qr_image,number:String(number).padStart(3,'0'),tracking_token:order.tracking_token||'',whatsapp_start_ref:order.whatsapp_start_ref||''};
     writeScheduledPixSession(seabraScheduledTicketKey,seabraScheduledTicket);
     seabraScheduledRequest = null;
     writeScheduledPixSession(seabraScheduledRequestKey,null);
@@ -2353,6 +2370,28 @@ function openCurrentWhatsApp(){
   location.href=seabraOrderWhatsAppUrl(pendingWhatsText);
 }
 
+let seabraOrderTrackingTimer=null;
+async function refreshSeabraOrderTracking(token){
+  const box=document.getElementById('seabraOrderTracking');
+  if(!box||!token)return;
+  try{
+    const response=await fetch(PAGBANK_WORKER_URL+'/order-tracking?token='+encodeURIComponent(token));
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok){box.innerHTML='<p class="small">Não foi possível atualizar o acompanhamento agora.</p>';return}
+    if(result.enabled===false){box.remove();if(seabraOrderTrackingTimer)clearTimeout(seabraOrderTrackingTimer);return}
+    const percent=Math.max(0,Math.min(100,Number(result.progress_percent||0)));
+    const status=result.ready?'Pronto para entrega':(result.production_status==='em_preparo'?'Em preparo':'Aguardando a cozinha');
+    box.innerHTML='<h3 style="margin:0 0 8px">Acompanhe seu pedido</h3><div class="small">'+status+'</div><div style="height:14px;background:#382b22;border-radius:99px;overflow:hidden;margin:10px 0"><div style="height:100%;width:'+percent+'%;background:#1f8b4c;transition:width .3s"></div></div><div class="cartline"><span>Pedidos à frente</span><b>'+Number(result.orders_ahead||0)+'</b></div><div class="cartline"><span>Tempo estimado</span><b>'+String(result.estimated_text||'—')+'</b></div>'+(result.ready?'<p style="color:#74d39a;font-weight:800">A cozinha liberou seu pedido.</p>':'<p class="small">Esta previsão é atualizada conforme a cozinha avança.</p>');
+    if(result.ready){if(seabraOrderTrackingTimer)clearTimeout(seabraOrderTrackingTimer);return}
+    seabraOrderTrackingTimer=setTimeout(()=>refreshSeabraOrderTracking(token),15000);
+  }catch(error){seabraOrderTrackingTimer=setTimeout(()=>refreshSeabraOrderTracking(token),20000)}
+}
+function startSeabraOrderTracking(order){
+  if(seabraOrderTrackingTimer)clearTimeout(seabraOrderTrackingTimer);
+  const token=String(order?.tracking_token||'').trim();
+  if(token)setTimeout(()=>refreshSeabraOrderTracking(token),300);
+}
+
 function showOrderConfirmation(order,dest,pay,whatsText,extraMessage=''){
   currentOrderIdentity=order;
   pendingWhatsText=whatsText||'';
@@ -2374,6 +2413,7 @@ function showOrderConfirmation(order,dest,pay,whatsText,extraMessage=''){
       <div class="cartline"><span>Horário</span><b>${order.created_at_local||'--:--'}</b></div>
       ${SeabraScheduledCheckout.format(order.scheduled_for||dest.scheduled_for)?'<div class="cartline"><span>Agendado para</span><b>'+SeabraScheduledCheckout.format(order.scheduled_for||dest.scheduled_for)+'</b></div>':'<div class="cartline"><span>Previsão inicial de preparo</span><b>'+(order.estimate_text||'25–35 min')+'</b></div>'}
     </div>
+    ${order.tracking_token?'<div id="seabraOrderTracking" style="margin:12px 0;padding:14px;border:1px solid #6f4a33;border-radius:14px;background:#1d1511"><p class="small">Carregando acompanhamento…</p></div>':''}
     <p style="font-weight:700">Seu pedido foi identificado. Guarde o número <span style="color:${meta.color}">${orderGeneralCode(order)}</span>.</p>
     ${extraMessage?`<p class="small">${extraMessage}</p>`:''}
     ${seabraWhatsAppHotelOrder(dest)?'<p class="small">Toque em Enviar no WhatsApp para encaminhar a mensagem do pedido. Se o aplicativo não abrir, use o botão abaixo.</p>':''}
@@ -2382,6 +2422,7 @@ function showOrderConfirmation(order,dest,pay,whatsText,extraMessage=''){
     <button type="button" onclick="closeM()" style="margin-top:10px">Fechar pedido</button>
   `;
   modal.style.display='flex';
+  startSeabraOrderTracking(order);
 }
 
 function savePendingPagBankOrder(order,dest){
@@ -2778,4 +2819,6 @@ Promise.resolve().then(async()=>{
 .menu-paid-extra-options select{width:100%;padding:7px;border-radius:7px;border:1px solid #70552d;background:#fff;color:#222}
 .menu-paid-extras{padding:0 12px}
 @media(max-width:700px){.champions-grid{gap:6px}.champion-card{padding:6px}.champion-name{font-size:13px;overflow-wrap:anywhere}}
+.item img,.prodgallery img,.special-banner img,.champion-img,.champion-ph,#menu > .section:not(#s-espetinhos) > .item img{object-fit:contain;background:#fff;padding:6px}
+.prodgallery img{height:auto;min-height:220px}
 </style></body></html>
