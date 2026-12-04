@@ -23,6 +23,20 @@
 .item-quantity-stepper{display:grid;grid-template-columns:46px 90px 46px;gap:8px;align-items:center;margin:8px 0 14px}.item-quantity-stepper button{padding:10px!important;font-size:20px}.item-quantity-stepper input{width:100%;padding:11px;text-align:center;border-radius:10px;border:1px solid #70552d;background:#fff;color:#222;font-size:18px;font-weight:900}.easy-table-box{margin-top:12px;padding:13px;border:1px solid #70552d;border-radius:13px;background:#21160f}.easy-table-title{font-size:18px;font-weight:1000;color:#ffd36d}.champion-card{cursor:pointer}.champion-card:active,.special-card:active{transform:scale(.99)}.menu-item-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #5b4636}.menu-item-actions button{margin:0!important;background:#198754!important;color:#fff!important;font-weight:800;min-height:46px}.menu-item-actions button:disabled{opacity:.55}@media(min-width:620px){.menu-item-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<style data-seabra-module="menu-grid-customer-f123.css">
+#menu > .section:not(#s-espetinhos) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:10px 16px; }
+#menu > .section:not(#s-espetinhos) > h2 { grid-column:1/-1; margin:0; }
+#menu > .section:not(#s-espetinhos) > .item { display:block; min-width:0; overflow:hidden; padding:0; border:1px solid #44372e; border-radius:14px; background:#211d1a; }
+#menu > .section:not(#s-espetinhos) > .item img, #menu > .section:not(#s-espetinhos) > .item .ph { width:100%; height:150px; border-radius:0; object-fit:cover; }
+#menu > .section:not(#s-espetinhos) > .item > div:last-child { padding:10px; }
+#menu > .section:not(#s-espetinhos) > .item h3 { margin:0 0 5px; font-size:1rem; }
+@media (max-width:420px) {
+  #menu > .section:not(#s-espetinhos) { gap:8px; padding:8px 10px; }
+  #menu > .section:not(#s-espetinhos) > .item img, #menu > .section:not(#s-espetinhos) > .item .ph { height:115px; }
+  #menu > .section:not(#s-espetinhos) > .item > div:last-child { padding:8px; }
+  #menu > .section:not(#s-espetinhos) > .item h3 { font-size:.9rem; }
+}
+</style>
 <style data-seabra-module="menu-promos-f108.css">
 #promotionBanner[hidden], #promotionBanner [hidden], #promotionBannerForm [hidden] { display: none !important; }
 .seabra-promotion {
@@ -962,6 +976,7 @@ const BRL=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const d
 ['Filezinhos de Frango',25.99,'Filezinhos de frango. Escolha de 1 a 3 acompanhamentos.','img_002_f47e984ca15c19a0.png','exec'],['Alcatra Acebolada',32.99,'Alcatra acebolada. Escolha de 1 a 3 acompanhamentos.',['img_003_468860526f7fe191.png','img_004_2ee830c3c0437ab7.png'],'exec'],['Frango ou Carne à Parmegiana',39.99,'Parmegiana. Escolha de 1 a 3 acompanhamentos.','img_005_eb8016876c7a372b.jpg','exec'],['Carneiro',36.99,'Carneiro, arroz, pirão e salada.',['img_006_c2e5fe94ba78371a.png','img_007_f4098beb0ddaddfc.png'],'']],
 'Salada Tropical':[['Salada Tropical da Casa',29.99,'Mix de folhas, cenoura, brócolis, macarrão parafuso, manga, ricota, ovo de codorna, tomate e milho. Molho de mostarda.','img_008_f13e3bb17009473f.jpg','salada']],
 'Cuscuz':[['Cuscuz com ovo e queijo',18,'Cuscuz com ovo e queijo.','',''],['Chapada Diamantina',22.99,'Cuscuz recheado com carne ou frango desfiado e queijo muçarela.','img_010_97194ef9a62ac6e0.png','chapada'],['Completão',25.99,'Cuscuz com queijo, carne ou frango e ovo.',['img_009_439dd6d421305c42.jpg','img_034_chapada_frango.jpg'],'completao'],['Cuscuz com Carneiro',28.99,'Cuscuz com carneiro cozido.','img_011_ba12fa61e3bb1a3a.jpg','']],
+'Lanches':[['Pão com ovo',0,'Pão com ovo. Foto a inserir pelo painel.','','']],
 'Omeletes':[['Omelete de Frango',23.99,'Frango desfiado, queijo, tomate e cebola.','img_012_ea306bac8db3b52b.png',''],['Omelete de Carne do Sol',29.99,'Carne do sol desfiada, queijo, tomate e cebola.','img_013_44b0f11db4e529ad.png','']],
 'Tapiocas':[['Tapioca de Frango',21.99,'Frango desfiado e queijo.','img_014_d79458570e6609d4.png',''],['Tapioca de Carne do Sol',28.99,'Carne do sol desfiada e queijo.','img_015_ed86faae49eef083.png','']],
 'Hambúrgueres':[['X-Salada',16.99,'Hambúrguer, queijo muçarela, alface e tomate.','img_016_e5577318454860a7.jpg','burger'],['X-Frango',20,'120 g de frango, queijo, alface e tomate.','img_017_c65dd6bcbfdb433a.jpg','burger'],['X-Alcatra',28,'120 g de alcatra, queijo, alface e tomate.','img_018_583457c772eb723a.jpg','burger'],['X-Tudo',24.99,'Hambúrguer, frango, ovo, queijo muçarela, tomate e alface.','img_019_363539e7a6852e53.jpg','burger']],
@@ -998,7 +1013,8 @@ function seabraWhatsAppRequired(type){
 function seabraDestinationMetaForSubmit(destination,amount){
   const accessOrigin=checkoutHotelQr?'card-hotel':checkoutQrOrigin?(checkoutQrOrigin.type==='Mesa'?'qr-mesa':'qr-balcao'):'site-direto';
   const qrMeta=seabraQrCodeId?{qr_code:seabraQrCodeId,qr_access_id:seabraQrAccessId||seabraGetQrAccessId()}:{};
-  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...qrMeta}},amount);
+  const tableMeta=checkoutQrOrigin?.type==='Mesa'?{qr_table:checkoutQrOrigin.table,table_number:checkoutQrOrigin.table,table_label:`Mesa ${checkoutQrOrigin.table}`}:{};
+  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...tableMeta,...qrMeta}},amount);
 }
 if(checkoutQrOrigin||checkoutHotelQr){
   const originLabel=document.createElement('p');
