@@ -146,9 +146,15 @@ async function ensureBillingSchema(e){
       action TEXT NOT NULL DEFAULT 'excluido'
     )`).run();
     const si=await db.prepare("PRAGMA table_info(billing_settlements)").all(),sc=new Set((si.results||[]).map(x=>x.name));
-    for(const [name,type,def] of [['payment_method','TEXT'," NOT NULL DEFAULT ''"],['fiscal_requested','INTEGER',' NOT NULL DEFAULT 0'],['fiscal_status','TEXT'," NOT NULL DEFAULT 'nao_solicitada'"],['fiscal_json','TEXT'," NOT NULL DEFAULT '{}'"]])if(!sc.has(name))await db.prepare('ALTER TABLE billing_settlements ADD COLUMN '+name+' '+type+def).run();
+    for(const [name,type,def] of [['payment_method','TEXT'," NOT NULL DEFAULT ''"],['fiscal_requested','INTEGER',' NOT NULL DEFAULT 0'],['fiscal_status','TEXT'," NOT NULL DEFAULT 'nao_solicitada'"],['fiscal_json','TEXT'," NOT NULL DEFAULT '{}'"]])if(!sc.has(name)){
+      try{await db.prepare('ALTER TABLE billing_settlements ADD COLUMN '+name+' '+type+def).run()}
+      catch(error){if(!/duplicate column name/i.test(String(error?.message||error)))throw error}
+    }
     const ci=await db.prepare("PRAGMA table_info(billing_companies)").all(),cc=new Set((ci.results||[]).map(x=>x.name));
-    for(const [name,type,def] of [['discount_enabled','INTEGER',' NOT NULL DEFAULT 0'],['discount_percent','REAL',' NOT NULL DEFAULT 0'],['discount_scope','TEXT'," NOT NULL DEFAULT 'none'"],['discount_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['pricing_mode','TEXT'," NOT NULL DEFAULT 'none'"],['fixed_meal_cents','INTEGER',' NOT NULL DEFAULT 0'],['fixed_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['company_menu_enabled','INTEGER',' NOT NULL DEFAULT 0']])if(!cc.has(name))await db.prepare('ALTER TABLE billing_companies ADD COLUMN '+name+' '+type+def).run();
+    for(const [name,type,def] of [['discount_enabled','INTEGER',' NOT NULL DEFAULT 0'],['discount_percent','REAL',' NOT NULL DEFAULT 0'],['discount_scope','TEXT'," NOT NULL DEFAULT 'none'"],['discount_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['pricing_mode','TEXT'," NOT NULL DEFAULT 'none'"],['fixed_meal_cents','INTEGER',' NOT NULL DEFAULT 0'],['fixed_items_json','TEXT'," NOT NULL DEFAULT '[]'"],['company_menu_enabled','INTEGER',' NOT NULL DEFAULT 0']])if(!cc.has(name)){
+      try{await db.prepare('ALTER TABLE billing_companies ADD COLUMN '+name+' '+type+def).run()}
+      catch(error){if(!/duplicate column name/i.test(String(error?.message||error)))throw error}
+    }
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_cnpj ON billing_companies(cnpj)").run();
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_companies_code ON billing_companies(code)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_billing_employees_company ON billing_employees(company_key,active,name)").run();
@@ -263,6 +269,8 @@ async function ensurePaymentGroupSchema(db){
 const F123_CASH_CATALOG = [{"id":"Sopa de Carne","name":"Sopa de Carne","category":"Sopas","price_cents":2300,"image":"img_036_sopa.png","description":"Sopa de carne da casa.","kind":"","options":[],"kitchen_item":true},{"id":"Filezinhos de Frango","name":"Filezinhos de Frango","category":"Pratos Executivos","price_cents":2599,"image":"img_002_f47e984ca15c19a0.png","description":"Filezinhos de frango. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Alcatra Acebolada","name":"Alcatra Acebolada","category":"Pratos Executivos","price_cents":3299,"image":"img_003_468860526f7fe191.png","description":"Alcatra acebolada. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Frango ou Carne à Parmegiana","name":"Frango ou Carne à Parmegiana","category":"Pratos Executivos","price_cents":3999,"image":"img_005_eb8016876c7a372b.jpg","description":"Parmegiana. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Carneiro","name":"Carneiro","category":"Pratos Executivos","price_cents":3699,"image":"img_006_c2e5fe94ba78371a.png","description":"Carneiro, arroz, pirão e salada.","kind":"","options":[],"kitchen_item":true},{"id":"Salada Tropical da Casa","name":"Salada Tropical da Casa","category":"Salada Tropical","price_cents":2999,"image":"img_008_f13e3bb17009473f.jpg","description":"Mix de folhas, cenoura, brócolis, macarrão parafuso, manga, ricota, ovo de codorna, tomate e milho. Molho de mostarda.","kind":"salada","options":[],"kitchen_item":true},{"id":"Cuscuz com ovo e queijo","name":"Cuscuz com ovo e queijo","category":"Cuscuz","price_cents":1800,"image":"","description":"Cuscuz com ovo e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"Chapada Diamantina","name":"Chapada Diamantina","category":"Cuscuz","price_cents":1799,"image":"img_010_97194ef9a62ac6e0.png","description":"Cuscuz recheado com carne ou frango desfiado e queijo muçarela.","kind":"chapada","options":[],"kitchen_item":true},{"id":"Completão","name":"Completão","category":"Cuscuz","price_cents":2599,"image":"img_009_439dd6d421305c42.jpg","description":"Cuscuz com queijo, carne ou frango e ovo.","kind":"completao","options":[],"kitchen_item":true},{"id":"Cuscuz com Carneiro","name":"Cuscuz com Carneiro","category":"Cuscuz","price_cents":2899,"image":"img_011_ba12fa61e3bb1a3a.jpg","description":"Cuscuz com carneiro cozido.","kind":"","options":[],"kitchen_item":true},{"id":"Omelete de Frango","name":"Omelete de Frango","category":"Omeletes","price_cents":1799,"image":"img_012_ea306bac8db3b52b.png","description":"Frango desfiado, queijo, tomate e cebola.","kind":"","options":[],"kitchen_item":true},{"id":"Omelete de Carne do Sol","name":"Omelete de Carne do Sol","category":"Omeletes","price_cents":1999,"image":"img_013_44b0f11db4e529ad.png","description":"Carne do sol desfiada, queijo, tomate e cebola.","kind":"","options":[],"kitchen_item":true},{"id":"Tapioca de Frango","name":"Tapioca de Frango","category":"Tapiocas","price_cents":1799,"image":"img_014_d79458570e6609d4.png","description":"Frango desfiado e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"Tapioca de Carne do Sol","name":"Tapioca de Carne do Sol","category":"Tapiocas","price_cents":1999,"image":"img_015_ed86faae49eef083.png","description":"Carne do sol desfiada e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"X-Salada","name":"X-Salada","category":"Hambúrgueres","price_cents":1699,"image":"img_016_e5577318454860a7.jpg","description":"Hambúrguer, queijo muçarela, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Frango","name":"X-Frango","category":"Hambúrgueres","price_cents":2000,"image":"img_017_c65dd6bcbfdb433a.jpg","description":"120 g de frango, queijo, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Alcatra","name":"X-Alcatra","category":"Hambúrgueres","price_cents":2800,"image":"img_018_583457c772eb723a.jpg","description":"120 g de alcatra, queijo, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Tudo","name":"X-Tudo","category":"Hambúrgueres","price_cents":2499,"image":"img_019_363539e7a6852e53.jpg","description":"Hambúrguer, frango, ovo, queijo muçarela, tomate e alface.","kind":"burger","options":[],"kitchen_item":true},{"id":"Heineken lata","name":"Heineken lata","category":"Bebidas","price_cents":1300,"image":"img_035_heineken_lata.png","description":"Heineken lata gelada.","kind":"","options":[],"kitchen_item":false},{"id":"Água com gás 500 ml","name":"Água com gás 500 ml","category":"Bebidas","price_cents":500,"image":"img_020_475368b15aeb3a4c.jpg","description":"Garrafa 500 ml — com gás.","kind":"","options":[],"kitchen_item":false},{"id":"Água sem gás 500 ml","name":"Água sem gás 500 ml","category":"Bebidas","price_cents":400,"image":"img_021_52ac406cdf00dcca.jpg","description":"Garrafa 500 ml — sem gás.","kind":"","options":[],"kitchen_item":false},{"id":"Água 1,5 L","name":"Água 1,5 L","category":"Bebidas","price_cents":800,"image":"img_022_838a0d7e09e8dd08.jpg","description":"Garrafa 1,5 litro — sem gás.","kind":"","options":[],"kitchen_item":false},{"id":"Refrigerante 350 ml","name":"Refrigerante 350 ml","category":"Bebidas","price_cents":699,"image":"img_023_bd055632942ebb14.jpg","description":"Escolha a marca e depois Normal ou Zero.","kind":"refri","options":[],"kitchen_item":false},{"id":"Suco","name":"Suco","category":"Bebidas","price_cents":800,"image":"img_033_1f42dde1d1a7235c.jpg","description":"Escolha o sabor disponível.","kind":"suco","options":[],"kitchen_item":false},{"id":"Café 200 ml","name":"Café 200 ml","category":"Cafés","price_cents":499,"image":"img_025_0349abf2bfe33061.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Café com leite 200 ml","name":"Café com leite 200 ml","category":"Cafés","price_cents":599,"image":"img_026_9c4ce0bb6e11411e.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Café descafeinado 200 ml","name":"Café descafeinado 200 ml","category":"Cafés","price_cents":699,"image":"img_027_57047306cc5a2008.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Ovo","name":"Ovo","category":"Extras","price_cents":299,"image":"img_028_64e57b7f10cba185.jpg","description":"","kind":"ovo","options":[],"kitchen_item":true},{"id":"Batata frita","name":"Batata frita","category":"Extras","price_cents":799,"image":"img_029_838cd46b2672aef9.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Salada de alface com tomate","name":"Salada de alface com tomate","category":"Extras","price_cents":299,"image":"img_050_salada_alface_tomate.png","description":"Alface fresca com tomate.","kind":"","options":[],"kitchen_item":true},{"id":"Arroz","name":"Arroz","category":"Extras","price_cents":499,"image":"img_031_0f8465a05342bef3.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Feijão","name":"Feijão","category":"Extras","price_cents":499,"image":"img_032_84351f3d6b12e886.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Sumo de limão","name":"Sumo de limão","category":"Extras","price_cents":150,"image":"img_033_1f42dde1d1a7235c.jpg","description":"","kind":"","options":[],"kitchen_item":false}];
 
 F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='Omelete de Frango'),0,{id:'Pão com ovo',name:'Pão com ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
+if(!F123_CASH_CATALOG.some(item=>item.name==='Pão com queijo e ovo'))F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='Omelete de Frango'),0,{id:'Pão com queijo e ovo',name:'Pão com queijo e ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com queijo e ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
+for(const item of F123_CASH_CATALOG){if(item.category==='Hambúrgueres')item.category='Lanches';if(item.name==='Batata frita')item.price_cents=1199;}
 
 const f123ManualMethods = new Set(['pix','dinheiro','debito','credito','cartao','especie','transferencia','outro','cartao debito','cartao credito','cartao de debito','cartao de credito']);
 const f123PortionKeys = new Map([
@@ -393,17 +401,20 @@ async function f123CashComplimentary(db, body, fields) {
 }
 
 async function f123CashCatalog(db) {
-  const {results}=await db.prepare("SELECT setting_key,value_json FROM app_settings WHERE setting_key IN ('menu_availability','menu_extra_portions','drink_settings')").all();
+  const {results}=await db.prepare("SELECT setting_key,value_json FROM app_settings WHERE setting_key IN ('menu_availability','menu_extra_portions','lanche_prices','drink_settings')").all();
   const settings=Object.fromEntries((results||[]).map(setting=>[setting.setting_key,parse(setting.value_json)]));
   const available={...(settings.menu_availability||{})};
   if(!Object.hasOwn(available,'Salada Tomate e Alface') && Object.hasOwn(available,'Salada de alface com tomate')) available['Salada Tomate e Alface']=available['Salada de alface com tomate'];
   available['Salada de tomate']=false;
   const portions=settings.menu_extra_portions||{};
+  const lanchePrices=settings.lanche_prices||{};
+  const lanchePriceKeys={'Pão com ovo':'pao_com_ovo_cents','Pão com queijo e ovo':'pao_com_queijo_e_ovo_cents'};
   const drinks=settings.drink_settings||{};
   const sizes=['normal','zero'];
   const brands=Array.isArray(drinks.refri_brands)&&drinks.refri_brands.length?drinks.refri_brands:['Coca-Cola'];
   const juice=Array.isArray(drinks.juice_flavors)?drinks.juice_flavors:[];
   const entries=F123_CASH_CATALOG.filter(item=>available[item.name]!==false).map(item=>({...item,
+    price_cents:Number.isSafeInteger(lanchePrices[lanchePriceKeys[item.name]])&&lanchePrices[lanchePriceKeys[item.name]]>0?lanchePrices[lanchePriceKeys[item.name]]:item.price_cents,
     options:(item.options||[]).filter(name=>available[name]!==false),
   }));
   for(const item of entries){
@@ -4245,7 +4256,7 @@ async function scheduledPixOrderResult(env, order, request, headers) {
 }
 
 const ORDER_TRACKING_SETTING='order_tracking_settings';
-const defaultOrderTrackingSettings=()=>({enabled:true,base_minutes:25,minutes_per_order:4});
+const defaultOrderTrackingSettings=()=>({enabled:false,base_minutes:25,minutes_per_order:4});
 async function readOrderTrackingSettings(db){
   await T({ORDER_DB:db});
   const saved=await db.prepare('SELECT value_json FROM app_settings WHERE setting_key=?').bind(ORDER_TRACKING_SETTING).first();
@@ -4434,7 +4445,7 @@ async function billingRoute(request,env,url,headers){
   return null;
 }
 
-const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});
+const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});if(u.pathname==="/payment-methods"&&q.method==="GET")return J({ok:true,pix:true,card:Boolean(e.PAGBANK_TOKEN),card_confirmation:'pagbank_webhook'},200,h);
  try{
  const skewerSettingsResponse=await f124SkewerRoute(q,e,u,h);
  if(skewerSettingsResponse)return skewerSettingsResponse;
@@ -4553,6 +4564,25 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
      return J({ok:true,prices},200,h);
    }
    return J({ok:false,erro:"Método não permitido para os preços dos extras."},405,h);
+ }
+
+ if(u.pathname==="/lanche-prices"){
+   const keys=['pao_com_ovo_cents','pao_com_queijo_e_ovo_cents'];
+   const isPrice=value=>Number.isSafeInteger(value)&&value>0;
+   if(q.method==="GET"){
+     const setting=await e.ORDER_DB.prepare("SELECT value_json FROM app_settings WHERE setting_key='lanche_prices'").first();
+     const saved=parse(setting?.value_json||"{}");
+     const prices=Object.fromEntries(keys.map(key=>[key,isPrice(saved?.[key])?saved[key]:null]));
+     return J({ok:true,prices},200,h);
+   }
+   if(q.method==="PUT"){
+     const body=await q.json().catch(()=>null),supplied=body?.prices;
+     if(!supplied||typeof supplied!=="object"||Array.isArray(supplied)||keys.some(key=>supplied[key]!==null&&!isPrice(supplied[key])))return J({ok:false,erro:"Informe valores positivos em centavos ou deixe os campos em branco."},400,h);
+     const prices=Object.fromEntries(keys.map(key=>[key,supplied[key]]));
+     await e.ORDER_DB.prepare("INSERT INTO app_settings(setting_key,value_json,updated_at_utc) VALUES('lanche_prices',?,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET value_json=excluded.value_json,updated_at_utc=CURRENT_TIMESTAMP").bind(JSON.stringify(prices)).run();
+     return J({ok:true,prices},200,h);
+   }
+   return J({ok:false,erro:"Método não permitido para os preços dos lanches."},405,h);
  }
 
  if(u.pathname==="/menu-availability"&&q.method==="GET"){
@@ -4813,6 +4843,8 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
    await ensureRecipeSchema(e);
    await ensureCashSchema(e);
     const menuCatalog=[{"category":"Sopas","item_name":"Sopa de Carne"},{"category":"Pratos Executivos","item_name":"Filezinhos de Frango"},{"category":"Pratos Executivos","item_name":"Alcatra Acebolada"},{"category":"Pratos Executivos","item_name":"Frango ou Carne à Parmegiana"},{"category":"Pratos Executivos","item_name":"Carneiro"},{"category":"Salada Tropical","item_name":"Salada Tropical da Casa"},{"category":"Cuscuz","item_name":"Cuscuz com ovo e queijo"},{"category":"Cuscuz","item_name":"Chapada Diamantina"},{"category":"Cuscuz","item_name":"Completão"},{"category":"Cuscuz","item_name":"Cuscuz com Carneiro"},{"category":"Omeletes","item_name":"Omelete de Frango"},{"category":"Omeletes","item_name":"Omelete de Carne do Sol"},{"category":"Tapiocas","item_name":"Tapioca de Frango"},{"category":"Tapiocas","item_name":"Tapioca de Carne do Sol"},{"category":"Hambúrgueres","item_name":"X-Salada"},{"category":"Hambúrgueres","item_name":"X-Frango"},{"category":"Hambúrgueres","item_name":"X-Alcatra"},{"category":"Hambúrgueres","item_name":"X-Tudo"},{"category":"Bebidas","item_name":"Heineken lata"},{"category":"Bebidas","item_name":"Água com gás 500 ml"},{"category":"Bebidas","item_name":"Água sem gás 500 ml"},{"category":"Bebidas","item_name":"Água 1,5 L"},{"category":"Bebidas","item_name":"Refrigerante 350 ml"},{"category":"Bebidas","item_name":"Suco"},{"category":"Bebidas","item_name":"Shake de banana proteico"},{"category":"Cafés","item_name":"Café 200 ml"},{"category":"Cafés","item_name":"Café com leite 200 ml"},{"category":"Cafés","item_name":"Café descafeinado 200 ml"},{"category":"Extras","item_name":"Ovo"},{"category":"Extras","item_name":"Batata frita"},{"category":"Extras","item_name":"Salada Tomate e Alface"},{"category":"Extras","item_name":"Arroz"},{"category":"Extras","item_name":"Feijão"},{"category":"Extras","item_name":"Sumo de limão"}];
+   for(const item of menuCatalog)if(item.category==='Hambúrgueres')item.category='Lanches';
+   menuCatalog.push({category:'Lanches',item_name:'Pão com ovo'},{category:'Lanches',item_name:'Pão com queijo e ovo'});
    let cash={results:[]},rr={results:[]};
    try{cash=await e.ORDER_DB.prepare("SELECT item_key,name,category FROM cash_items ORDER BY category,name").all()}catch{}
    try{rr=await e.ORDER_DB.prepare("SELECT * FROM technical_recipes ORDER BY product_name").all()}catch{}

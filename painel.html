@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><base href="../"><script>location.replace('../painel.html'+location.search+location.hash)</script><meta name="seabra-build" content="F128">
+<!doctype html><html lang="pt-BR"><head><meta name="seabra-build" content="F128">
 <style data-seabra-module="pedidos-f108.css">
 #pedidos .pedidos-intro {
   display: flex;
@@ -1701,6 +1701,78 @@ window.SeabraMenuConfig = (() => {
     <p class="muted">Os cenários aplicam os ajustes de demanda do hotel. Quando o almoço ainda não consta na grade, a linha de piloto usa os dias de jantar como referência de hospedagem.</p>
   </div>
 </section>
+<details class="business-group" id="businessBillingGroup" open>
+  <summary>Faturamento empresarial</summary>
+  <div class="business-group-content">
+    <div class="module-head"><div><span class="module-num">6</span><h2>Empresas, empregados e quitação</h2><p>Cadastre as empresas que compram por faturamento, configure descontos e preços negociados e acompanhe os saldos em aberto.</p></div></div>
+    <div class="card">
+      <h3>Empresa para faturamento</h3>
+      <form id="billingCompanyForm" class="business-form" onsubmit="return SeabraBillingAdmin.saveCompany(event)">
+        <input id="billingCompanyKey" type="hidden">
+        <label>Nome da empresa <input id="billingCompanyName" required maxlength="160"></label>
+        <label>CNPJ <input id="billingCompanyCnpj" required inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Telefone <input id="billingCompanyPhone" type="tel" maxlength="80"></label>
+        <label>Responsável <input id="billingCompanyResponsible" maxlength="120"></label>
+        <label>Código da empresa <input id="billingCompanyCode" required maxlength="60"></label>
+        <label class="close-toggle"><input id="billingDiscountEnabled" type="checkbox"> Aplicar desconto nesta empresa</label>
+        <div id="billingDiscountFields" class="business-form" hidden>
+          <label>Percentual de desconto (%) <input id="billingDiscountPercent" type="number" min="0" max="100" step="0.01" value="0"></label>
+          <label>Aplicar desconto em <select id="billingDiscountScope"><option value="all">Todos os pratos, bebidas e extras</option><option value="selected">Somente itens selecionados</option></select></label>
+          <label>Itens com desconto (um por linha) <textarea id="billingDiscountItems" rows="3" placeholder="Preencha somente se escolher itens selecionados"></textarea></label>
+        </div>
+        <label>Modelo de preço negociado <select id="billingPricingMode"><option value="none">Não utilizar preço fixo</option><option value="unit">Preço unitário por produto</option><option value="meal">Valor fixo por refeição</option></select></label>
+        <div id="billingFixedFields" class="business-form" hidden>
+          <label>Valor fixo por refeição (R$) <input id="billingFixedMeal" type="number" min="0" step="0.01" value="0"></label>
+          <label>Pratos e preços fixos (um por linha: Nome | valor | exclusivo) <textarea id="billingFixedItems" rows="4" placeholder="Prato da empresa | 25,00 | sim"></textarea></label>
+        </div>
+        <label class="close-toggle"><input id="billingCompanyMenuEnabled" type="checkbox"> Gerar cardápio empresarial e QR Code específico</label>
+        <div class="actions"><button class="btn green" type="submit">Salvar empresa</button><button class="btn secondary" type="button" onclick="SeabraBillingAdmin.clearCompany()">Limpar</button></div>
+      </form>
+      <p id="billingCompanyStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
+      <h3>Empresas e empregados cadastrados</h3>
+      <div id="billingCompaniesList" class="mini-list">Carregando...</div>
+    </div>
+    <div class="card">
+      <h3>Adicionar empregado</h3>
+      <div class="business-form">
+        <label>Empresa <select id="billingEmployeeCompany"></select></label>
+        <label>Nome do empregado <input id="billingEmployeeName" maxlength="120"></label>
+        <label>Código do empregado <input id="billingEmployeeCode" maxlength="60"></label>
+      </div>
+      <button class="btn green" type="button" onclick="SeabraBillingAdmin.saveEmployee()">Salvar empregado</button>
+      <p id="billingEmployeeStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
+      <h3>Relatório e quitação de faturamentos</h3>
+      <div class="business-form business-period">
+        <label>Empresa <select id="billingReportCompany"><option value="">Todas</option></select></label>
+        <label>CNPJ <input id="billingReportCnpj" inputmode="numeric"></label>
+        <label>Empregado <select id="billingReportEmployee"><option value="">Todos</option></select></label>
+        <label>Data inicial <input id="billingReportStart" type="date"></label>
+        <label>Data final <input id="billingReportEnd" type="date"></label>
+        <label>Status <select id="billingReportStatus"><option value="pendentes">Em aberto e parciais</option><option value="aberto">Em aberto</option><option value="parcial">Parciais</option><option value="quitado">Quitados</option><option value="todos">Todos</option></select></label>
+      </div>
+      <div class="actions"><button class="btn blue" type="button" onclick="SeabraBillingAdmin.loadReport()">Atualizar faturamentos</button><button class="btn secondary" type="button" onclick="SeabraBillingAdmin.exportReport()">Exportar relatório</button></div>
+      <div id="billingReportSummary" class="business-metrics"></div>
+      <div class="business-table"><table><thead><tr><th><input id="billingSelectAll" type="checkbox" aria-label="Selecionar todos"></th><th>Pedido</th><th>Data</th><th>Empresa / CNPJ</th><th>Empregado</th><th>Total</th><th>Recebido</th><th>Saldo</th><th>Status</th></tr></thead><tbody id="billingReportRows"></tbody></table></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Registrar quitação</h3>
+        <div class="business-form">
+          <label>Forma de recebimento <select id="billingSettleMethod"><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Transferência</option><option>Outro</option></select></label>
+          <label>Data real do recebimento <input id="billingSettleDate" type="date"></label>
+          <label>Valor parcial (R$) <input id="billingSettleAmount" type="number" min="0.01" step="0.01" placeholder="Vazio = quitar tudo"></label>
+          <label>Responsável <input id="billingSettleResponsible" value="Caixa" maxlength="120"></label>
+          <label>Observação <input id="billingSettleNote" maxlength="500"></label>
+          <label class="close-toggle"><input id="billingSettleFiscal" type="checkbox"> Solicitar registro fiscal</label>
+        </div>
+        <button class="btn green" type="button" onclick="SeabraBillingAdmin.settleSelected()">Quitar selecionados</button>
+        <p id="billingSettleStatus" class="muted" role="status"></p>
+      </div>
+    </div>
+  </div>
+</details>
   <details class="business-group" id="seabraDailyClose">
   <summary>Fechamentos do almoço e do jantar e previsão</summary>
   <div class="business-group-content">
@@ -9683,7 +9755,65 @@ function mountBusinessCapacity(root, shared) {
     }
   });
 })();
+</script>
+<script data-seabra-module="billing-admin-f52">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const money=c=>Number(c||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const cents=value=>{let raw=String(value??'').trim().replace(/R\$\s?/g,'');if(raw.includes(','))raw=raw.replace(/\./g,'').replace(',','.');const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.round(n*100)):0};
+  const today=()=>typeof nowISO==='function'?nowISO():new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia'}).format(new Date());
+  let companies=[];
+  let reportRows=[];
 
+  function status(id,message,error=false){const node=$(id);if(!node)return;node.textContent=message||'';node.classList.toggle('error',!!error)}
+  function lineItems(value){return String(value||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{const parts=line.split('|').map(x=>x.trim());return {name:parts[0],price_cents:cents(parts[1]),exclusive:/^(sim|s|yes|y|exclusivo)$/i.test(parts[2]||'')};}).filter(x=>x.name&&x.price_cents>0)}
+  function names(value){return String(value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+  function setVisibility(){if($('billingDiscountFields'))$('billingDiscountFields').hidden=!$('billingDiscountEnabled')?.checked;if($('billingFixedFields'))$('billingFixedFields').hidden=$('billingPricingMode')?.value==='none'}
+  function fillCompanySelect(id,allLabel){const select=$(id);if(!select)return;const current=select.value;select.innerHTML=(allLabel?`<option value="">${allLabel}</option>`:'')+companies.map(c=>`<option value="${esc(c.company_key)}">${esc(c.name)} — ${esc(c.code)}</option>`).join('');if([...select.options].some(o=>o.value===current))select.value=current}
+  function employeeOptions(companyKey,allLabel){const list=companies.find(c=>c.company_key===companyKey)?.employees||[];return (allLabel?`<option value="">${allLabel}</option>`:'')+list.filter(e=>Number(e.active)!==0).map(e=>`<option value="${esc(e.employee_key)}">${esc(e.name)} — ${esc(e.code)}</option>`).join('')}
+  function syncPaymentFields(){
+    fillCompanySelect('billingCompanySelect','Selecione a empresa...');
+    const company=$('billingCompanySelect'),employee=$('billingEmployeeSelect');
+    if(company&&!company.dataset.billingBound){company.dataset.billingBound='1';company.addEventListener('change',()=>{if(employee){employee.disabled=!company.value;employee.innerHTML=employeeOptions(company.value,'Selecione o empregado...')}})}
+    if(company&&employee){employee.disabled=!company.value;employee.innerHTML=employeeOptions(company.value,'Selecione o empregado...')}
+  }
+  function renderCompanies(){
+    fillCompanySelect('billingEmployeeCompany','Selecione a empresa...');
+    fillCompanySelect('billingReportCompany','Todas');
+    const box=$('billingCompaniesList');
+    if(!box)return;
+    if(!companies.length){box.innerHTML='<p class="muted">Nenhuma empresa cadastrada.</p>';return}
+    box.innerHTML=companies.map(company=>{
+      const employees=(company.employees||[]).filter(e=>Number(e.active)!==0);
+      const menu=company.company_menu_enabled?`<div class="muted">Cardápio empresarial: <a href="${esc(company.company_menu_url)}" target="_blank" rel="noopener">Abrir cardápio / QR Code</a></div>`:'';
+      return `<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(company.name)}</b><div class="muted">CNPJ: ${esc(company.cnpj||'')} • Código: ${esc(company.code||'')} • Responsável: ${esc(company.responsible||'')}</div><div class="muted">Desconto: ${Number(company.discount_enabled)?esc(company.discount_percent)+'% ('+(company.discount_scope==='all'?'todos os itens':'itens selecionados')+')':'não configurado'} • Preço: ${company.pricing_mode==='unit'?'unitário por produto':company.pricing_mode==='meal'?'valor fixo por refeição':'normal'}</div>${menu}</div><div class="actions"><button class="btn secondary" type="button" data-billing-edit="${esc(company.company_key)}">Editar</button><button class="btn secondary" type="button" data-billing-delete="${esc(company.company_key)}">Excluir</button></div></div><div class="muted" style="margin-top:8px"><b>Empregados:</b> ${employees.length?employees.map(e=>`${esc(e.name)} (${esc(e.code)}) <button class="btn secondary" type="button" data-billing-employee-company="${esc(company.company_key)}" data-billing-employee="${esc(e.employee_key)}">Excluir</button>`).join(' • '):'nenhum cadastrado'}</div></div>`;
+    }).join('');
+    box.querySelectorAll('[data-billing-edit]').forEach(button=>button.addEventListener('click',()=>editCompany(button.dataset.billingEdit)));
+    box.querySelectorAll('[data-billing-delete]').forEach(button=>button.addEventListener('click',()=>deleteCompany(button.dataset.billingDelete)));
+    box.querySelectorAll('[data-billing-employee]').forEach(button=>button.addEventListener('click',()=>deleteEmployee(button.dataset.billingEmployeeCompany,button.dataset.billingEmployee)));
+  }
+  async function loadCompanies(){
+    try{const data=await api('/billing-companies');companies=Array.isArray(data.companies)?data.companies:[];renderCompanies();syncPaymentFields();syncReportEmployees();}
+    catch(error){companies=[];renderCompanies();status('billingCompanyStatus',error.message||'Não foi possível carregar as empresas.',true)}
+  }
+  function syncReportEmployees(){
+    const select=$('billingReportEmployee');if(!select)return;const current=select.value;const companyKey=$('billingReportCompany')?.value||'';const employees=companyKey?(companies.find(c=>c.company_key===companyKey)?.employees||[]):companies.flatMap(c=>c.employees||[]);select.innerHTML='<option value="">Todos</option>'+employees.filter(e=>Number(e.active)!==0).map(e=>`<option value="${esc(e.employee_key)}">${esc(e.name)} — ${esc(e.code)}</option>`).join('');if([...select.options].some(o=>o.value===current))select.value=current}
+  function clearCompany(){const form=$('billingCompanyForm');form?.reset();if($('billingCompanyKey'))$('billingCompanyKey').value='';setVisibility();status('billingCompanyStatus','')}
+  function editCompany(key){const company=companies.find(c=>c.company_key===key);if(!company)return;for(const [id,value] of [['billingCompanyKey',company.company_key],['billingCompanyName',company.name],['billingCompanyCnpj',company.cnpj],['billingCompanyPhone',company.phone],['billingCompanyResponsible',company.responsible],['billingCompanyCode',company.code],['billingDiscountPercent',company.discount_percent||0],['billingDiscountItems',(company.discount_items||[]).join('\n')],['billingFixedMeal',Number(company.fixed_meal_cents||0)/100],['billingFixedItems',(company.fixed_items||[]).map(item=>`${item.name} | ${(Number(item.price_cents||0)/100).toFixed(2).replace('.',',')} | ${item.exclusive?'sim':'não'}`).join('\n')]])if($(id))$(id).value=value??'';if($('billingDiscountEnabled'))$('billingDiscountEnabled').checked=Number(company.discount_enabled)===1;if($('billingDiscountScope'))$('billingDiscountScope').value=company.discount_scope||'all';if($('billingPricingMode'))$('billingPricingMode').value=company.pricing_mode||'none';if($('billingCompanyMenuEnabled'))$('billingCompanyMenuEnabled').checked=Number(company.company_menu_enabled)===1;setVisibility();$('billingCompanyForm')?.scrollIntoView({behavior:'smooth',block:'start'})}
+  async function saveCompany(event){event?.preventDefault();const body={company_key:$('billingCompanyKey')?.value||'',name:$('billingCompanyName')?.value||'',cnpj:$('billingCompanyCnpj')?.value||'',phone:$('billingCompanyPhone')?.value||'',responsible:$('billingCompanyResponsible')?.value||'',code:$('billingCompanyCode')?.value||'',discount_enabled:$('billingDiscountEnabled')?.checked===true,discount_percent:Number($('billingDiscountPercent')?.value||0),discount_scope:$('billingDiscountScope')?.value||'none',discount_items:names($('billingDiscountItems')?.value),pricing_mode:$('billingPricingMode')?.value||'none',fixed_meal_cents:cents($('billingFixedMeal')?.value),fixed_items:lineItems($('billingFixedItems')?.value),company_menu_enabled:$('billingCompanyMenuEnabled')?.checked===true};try{await api('/billing-companies',{method:'POST',body:JSON.stringify(body)});clearCompany();status('billingCompanyStatus','Empresa salva com sucesso.');await loadCompanies()}catch(error){status('billingCompanyStatus',error.message||'Não foi possível salvar a empresa.',true)}return false}
+  async function deleteCompany(key){if(!confirm('Excluir esta empresa e arquivar seus dados para consulta?'))return;try{await api('/billing-companies/'+encodeURIComponent(key),{method:'DELETE'});status('billingCompanyStatus','Empresa excluída e arquivada.');await loadCompanies()}catch(error){status('billingCompanyStatus',error.message||'Não foi possível excluir a empresa.',true)}}
+  async function saveEmployee(){const companyKey=$('billingEmployeeCompany')?.value||'';const body={name:$('billingEmployeeName')?.value||'',code:$('billingEmployeeCode')?.value||''};if(!companyKey)return status('billingEmployeeStatus','Selecione a empresa.',true);try{await api('/billing-companies/'+encodeURIComponent(companyKey)+'/employees',{method:'POST',body:JSON.stringify(body)});$('billingEmployeeName').value='';$('billingEmployeeCode').value='';status('billingEmployeeStatus','Empregado salvo com sucesso.');await loadCompanies()}catch(error){status('billingEmployeeStatus',error.message||'Não foi possível salvar o empregado.',true)}}
+  async function deleteEmployee(companyKey,employeeKey){if(!confirm('Excluir este empregado e arquivar seus dados para consulta?'))return;try{await api('/billing-companies/'+encodeURIComponent(companyKey)+'/employees/'+encodeURIComponent(employeeKey),{method:'DELETE'});status('billingEmployeeStatus','Empregado excluído e arquivado.');await loadCompanies()}catch(error){status('billingEmployeeStatus',error.message||'Não foi possível excluir o empregado.',true)}}
+  async function loadReport(){const params=new URLSearchParams({status:$('billingReportStatus')?.value||'pendentes'});for(const [id,key] of [['billingReportCompany','company_key'],['billingReportCnpj','cnpj'],['billingReportEmployee','employee_key'],['billingReportStart','start'],['billingReportEnd','end']]){const value=$(id)?.value||'';if(value)params.set(key,value)}try{const data=await api('/billing-report?'+params.toString());reportRows=Array.isArray(data.rows)?data.rows:[];const summary=$('billingReportSummary');if(summary)summary.innerHTML=`<div><span>Registros</span><b>${reportRows.length}</b></div><div><span>Total</span><b>${money(data.total_cents/100)}</b></div><div><span>Recebido</span><b>${money(data.received_cents/100)}</b></div><div><span>Saldo</span><b>${money(data.balance_cents/100)}</b></div>`;const body=$('billingReportRows');if(body)body.innerHTML=reportRows.length?reportRows.map(row=>`<tr><td><input type="checkbox" data-billing-order="${esc(row.order_key)}"></td><td>#${String(row.general_number||0).padStart(3,'0')}</td><td>${esc(row.day||'')}<br><small>${esc(row.created_at_local||'')}</small></td><td>${esc(row.company_name||'')}<br><small>${esc(row.company_cnpj||'')}</small></td><td>${esc(row.employee_name||'')}<br><small>${esc(row.employee_code||'')}</small></td><td>${money(row.total_cents/100)}</td><td>${money(row.received_cents/100)}</td><td>${money(row.balance_cents/100)}</td><td>${esc(row.status||'')}</td></tr>`).join(''):'<tr><td colspan="9">Nenhum faturamento encontrado.</td></tr>';status('billingSettleStatus','Relatório atualizado.')}catch(error){status('billingSettleStatus',error.message||'Não foi possível consultar os faturamentos.',true)}}
+  function exportReport(){if(!reportRows.length)return status('billingSettleStatus','Atualize o relatório antes de exportar.',true);downloadCsv('Seabra_Faturamento_Empresarial.csv',['Pedido','Data','Empresa','CNPJ','Empregado','Total','Recebido','Saldo','Status'],reportRows.map(row=>[row.general_number,row.day,row.company_name,row.company_cnpj,row.employee_name,(row.total_cents/100).toFixed(2),(row.received_cents/100).toFixed(2),(row.balance_cents/100).toFixed(2),row.status]))}
+  async function settleSelected(){const keys=[...document.querySelectorAll('[data-billing-order]:checked')].map(node=>node.dataset.billingOrder);if(!keys.length)return status('billingSettleStatus','Selecione ao menos um faturamento.',true);const amountValue=$('billingSettleAmount')?.value||'';if(amountValue&&keys.length!==1)return status('billingSettleStatus','Para quitação parcial, selecione somente um faturamento.',true);const body={order_keys:keys,payment_method:$('billingSettleMethod')?.value||'Dinheiro',payment_date:$('billingSettleDate')?.value||today(),responsible_name:$('billingSettleResponsible')?.value||'Caixa',note:$('billingSettleNote')?.value||'',fiscal_requested:$('billingSettleFiscal')?.checked===true};if(amountValue)body.amount_cents=cents(amountValue);try{const data=await api('/billing-settle',{method:'POST',body:JSON.stringify(body)});status('billingSettleStatus',`Quitação registrada: ${data.settled_count||0} faturamento(s).`);if($('billingSettleAmount'))$('billingSettleAmount').value='';await loadReport()}catch(error){status('billingSettleStatus',error.message||'Não foi possível registrar a quitação.',true)}}
+  $('billingDiscountEnabled')?.addEventListener('change',setVisibility);$('billingPricingMode')?.addEventListener('change',setVisibility);$('billingReportCompany')?.addEventListener('change',syncReportEmployees);$('billingSelectAll')?.addEventListener('change',event=>document.querySelectorAll('[data-billing-order]').forEach(box=>box.checked=event.target.checked));
+  window.SeabraBillingAdmin={loadCompanies,saveCompany,clearCompany,saveEmployee,loadReport,exportReport,settleSelected};
+  window.SeabraBilling={loadCompanies,syncPaymentFields};
+  if($('billingSettleDate'))$('billingSettleDate').value=today();setVisibility();loadCompanies();
+})();
 </script></body></html>
 
 
