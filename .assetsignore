@@ -1,0 +1,7 @@
+WORKER_PAGBANK_GAMA_F124.js
+wrangler.jsonc
+src/
+.git/
+.github/
+*.md
+*.txt
