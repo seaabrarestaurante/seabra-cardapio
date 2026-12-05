@@ -500,6 +500,40 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
     return Number.isFinite(day.valueOf()) && day.toISOString().slice(0, 10) === value;
   }
 
+  // O campo do navegador não deve obrigar o cliente a começar pelo ano.
+  // Aceita dd/mm/aaaa, dd-mm-aaaa, aaaa-mm-dd e também sequências de 8 dígitos.
+  function canonicalDay(value) {
+    const raw = String(value || '').trim();
+    if (validDay(raw)) return raw;
+    const parts = raw.split(/[\/.-]/).filter(Boolean);
+    let year = '', month = '', day = '';
+    if (parts.length === 3 && parts.some(part => /^\d{4}$/.test(part))) {
+      const yearPart = parts.findIndex(part => /^\d{4}$/.test(part));
+      year = parts[yearPart];
+      const rest = parts.filter((_, index) => index !== yearPart);
+      if (yearPart === 0) [month, day] = rest;
+      else [day, month] = rest;
+    } else {
+      const digits = raw.replace(/\D/g, '');
+      if (/^\d{8}$/.test(digits)) {
+        if (digits.slice(0, 4) >= '1900') {
+          year = digits.slice(0, 4); month = digits.slice(4, 6); day = digits.slice(6, 8);
+        } else {
+          day = digits.slice(0, 2); month = digits.slice(2, 4); year = digits.slice(4, 8);
+        }
+      }
+    }
+    if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(month) || !/^\d{1,2}$/.test(day)) return '';
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return validDay(iso) ? iso : '';
+  }
+
+  function handleDayInput(input) {
+    if (!input) return;
+    input.dataset.iso = canonicalDay(input.value);
+    loadSlots();
+  }
+
   function typeSupported(value) {
     return supported.has(value);
   }
@@ -528,7 +562,7 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
   if (required) mode.value = 'later';
   const scheduled = mode.value === 'later';
   field('Details').hidden = !scheduled || !enabled;
-  field('Day').min = minimumDay;
+  field('Day').dataset.minimumDay = minimumDay;
   setText(field('Instruction'), !enabled && scheduled
     ? 'O agendamento ficou indisponível. Selecione Pedir agora para continuar.'
     : required ? 'O restaurante está fechado agora. Escolha a data e o horário do pedido.' : '');
@@ -585,7 +619,8 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
     if (!worker || !date || !select) return;
     latest?.abort.abort();
     latest = null;
-    const day = date.value;
+    const day = canonicalDay(date.value);
+    date.dataset.iso = day;
     const status = field('Status');
     const retry = field('Retry');
     const selectedTime = select.dataset.day === day ? select.value : '';
@@ -594,7 +629,10 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
     delete select.dataset.day;
     retry.hidden = true;
     setText(status, '');
-    if (!day || !enabled) return;
+    if (!day || !enabled) {
+      if (date.value && !day) setText(status, 'Digite uma data válida, por exemplo 04/12/2026.');
+      return;
+    }
     if (!validDay(day) || day < minimumDay) {
       setText(status, 'Escolha hoje ou uma data futura.');
       return;
@@ -609,7 +647,7 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
       url.searchParams.set('day', day);
       const response = await fetch(url, { cache: 'no-store', signal: abort.signal });
       const result = await response.json();
-      if (latest !== pending || field('Day') !== date || date.value !== day) return;
+      if (latest !== pending || field('Day') !== date || canonicalDay(date.value) !== day) return;
       if (!response.ok || result?.ok !== true || result.day !== day) throw Error('Horários indisponíveis');
       const times = [...new Set(Array.isArray(result.slots) ? result.slots.filter(time => typeof time === 'string' && timePattern.test(time)) : [])].sort();
       if (result.enabled !== true || !enabled || !times.length) {
@@ -622,7 +660,7 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
       if (times.includes(selectedTime)) select.value = selectedTime;
       setText(status, '');
     } catch {
-      if (latest !== pending || field('Day') !== date || date.value !== day) return;
+      if (latest !== pending || field('Day') !== date || canonicalDay(date.value) !== day) return;
       retry.hidden = false;
       setText(status, 'Não foi possível consultar os horários desta data. Tente novamente.');
     } finally {
@@ -641,7 +679,7 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
     alert('Escolha comer no restaurante, buscar no restaurante, comer no quarto ou balcão para agendar.');
     return false;
   }
-  const day = field('Day')?.value;
+  const day = canonicalDay(field('Day')?.value);
   const select = field('Time');
   const time = select?.value;
   if (!validDay(day) || day < minimumDay || select?.disabled || select?.dataset.day !== day || !timePattern.test(time || '')) {
@@ -657,7 +695,7 @@ const SeabraScheduledCheckout = (function installSeabraScheduledCheckout() {
     return `${day}/${month}/${year} às ${value.time}`;
   }
 
-  return { connect, update, render, typeSupported, acceptsWhileClosed, loadSlots, selection, format };
+  return { connect, update, render, typeSupported, acceptsWhileClosed, loadSlots, handleDayInput, selection, format };
 })();
 
 const SeabraPublicCalendar = (() => {
@@ -976,13 +1014,12 @@ const BRL=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const d
 ['Filezinhos de Frango',25.99,'Filezinhos de frango. Escolha de 1 a 3 acompanhamentos.','img_002_f47e984ca15c19a0.png','exec'],['Alcatra Acebolada',32.99,'Alcatra acebolada. Escolha de 1 a 3 acompanhamentos.',['img_003_468860526f7fe191.png','img_004_2ee830c3c0437ab7.png'],'exec'],['Frango ou Carne à Parmegiana',39.99,'Parmegiana. Escolha de 1 a 3 acompanhamentos.','img_005_eb8016876c7a372b.jpg','exec'],['Carneiro',36.99,'Carneiro, arroz, pirão e salada.',['img_006_c2e5fe94ba78371a.png','img_007_f4098beb0ddaddfc.png'],'']],
 'Salada Tropical':[['Salada Tropical da Casa',29.99,'Mix de folhas, cenoura, brócolis, macarrão parafuso, manga, ricota, ovo de codorna, tomate e milho. Molho de mostarda.','img_008_f13e3bb17009473f.jpg','salada']],
 'Cuscuz':[['Cuscuz com ovo e queijo',18,'Cuscuz com ovo e queijo.','',''],['Chapada Diamantina',22.99,'Cuscuz recheado com carne ou frango desfiado e queijo muçarela.','img_010_97194ef9a62ac6e0.png','chapada'],['Completão',25.99,'Cuscuz com queijo, carne ou frango e ovo.',['img_009_439dd6d421305c42.jpg','img_034_chapada_frango.jpg'],'completao'],['Cuscuz com Carneiro',28.99,'Cuscuz com carneiro cozido.','img_011_ba12fa61e3bb1a3a.jpg','']],
-'Lanches':[['Pão com ovo',0,'Pão com ovo. Foto a inserir pelo painel.','','']],
+'Lanches':[['Pão com ovo',0,'Pão com ovo. Foto a inserir pelo painel.','',''],['Pão com queijo e ovo',0,'Pão com queijo e ovo. Foto a inserir pelo painel.','',''],['X-Salada',16.99,'Hambúrguer, queijo muçarela, alface e tomate.','img_016_e5577318454860a7.jpg','burger'],['X-Frango',20,'120 g de frango, queijo, alface e tomate.','img_017_c65dd6bcbfdb433a.jpg','burger'],['X-Alcatra',28,'120 g de alcatra, queijo, alface e tomate.','img_018_583457c772eb723a.jpg','burger'],['X-Tudo',24.99,'Hambúrguer, frango, ovo, queijo muçarela, tomate e alface.','img_019_363539e7a6852e53.jpg','burger']],
 'Omeletes':[['Omelete de Frango',23.99,'Frango desfiado, queijo, tomate e cebola.','img_012_ea306bac8db3b52b.png',''],['Omelete de Carne do Sol',29.99,'Carne do sol desfiada, queijo, tomate e cebola.','img_013_44b0f11db4e529ad.png','']],
 'Tapiocas':[['Tapioca de Frango',21.99,'Frango desfiado e queijo.','img_014_d79458570e6609d4.png',''],['Tapioca de Carne do Sol',28.99,'Carne do sol desfiada e queijo.','img_015_ed86faae49eef083.png','']],
-'Hambúrgueres':[['X-Salada',16.99,'Hambúrguer, queijo muçarela, alface e tomate.','img_016_e5577318454860a7.jpg','burger'],['X-Frango',20,'120 g de frango, queijo, alface e tomate.','img_017_c65dd6bcbfdb433a.jpg','burger'],['X-Alcatra',28,'120 g de alcatra, queijo, alface e tomate.','img_018_583457c772eb723a.jpg','burger'],['X-Tudo',24.99,'Hambúrguer, frango, ovo, queijo muçarela, tomate e alface.','img_019_363539e7a6852e53.jpg','burger']],
 'Bebidas':[['Heineken lata',13,'Heineken lata gelada.','img_035_heineken_lata.png', ''],['Água com gás 500 ml',5,'Garrafa 500 ml — com gás.','img_020_475368b15aeb3a4c.jpg',''],['Água sem gás 500 ml',4,'Garrafa 500 ml — sem gás.','img_021_52ac406cdf00dcca.jpg',''],['Água 1,5 L',8,'Garrafa 1,5 litro — sem gás.','img_022_838a0d7e09e8dd08.jpg',''],['Refrigerante 350 ml',6.99,'Escolha a marca e depois Normal ou Zero.','img_023_bd055632942ebb14.jpg','refri'],['Suco',8,'Escolha o sabor disponível.','img_033_1f42dde1d1a7235c.jpg','suco'],['Shake de banana proteico',0,'Consultar disponibilidade.','img_024_dc1ec2e12eacac49.jpg','shake']],
 'Cafés':[['Café 200 ml',4.99,'','img_025_0349abf2bfe33061.jpg',''],['Café com leite 200 ml',5.99,'','img_026_9c4ce0bb6e11411e.jpg',''],['Café descafeinado 200 ml',6.99,'','img_027_57047306cc5a2008.jpg','']],
-'Extras':[['Ovo',2.99,'','img_028_64e57b7f10cba185.jpg','ovo'],['Batata frita',7.99,'','img_029_838cd46b2672aef9.jpg',''],['Salada Tomate e Alface',2.99,'Tomate e alface frescos.','img_050_salada_alface_tomate.png',''],['Arroz',4.99,'','img_031_0f8465a05342bef3.jpg',''],['Feijão',4.99,'','img_032_84351f3d6b12e886.jpg',''],['Sumo de limão',1.5,'','img_033_1f42dde1d1a7235c.jpg','']]};
+'Extras':[['Ovo',2.99,'','img_028_64e57b7f10cba185.jpg','ovo'],['Batata frita',11.99,'','img_029_838cd46b2672aef9.jpg',''],['Salada Tomate e Alface',2.99,'Tomate e alface frescos.','img_050_salada_alface_tomate.png',''],['Arroz',4.99,'','img_031_0f8465a05342bef3.jpg',''],['Feijão',4.99,'','img_032_84351f3d6b12e886.jpg',''],['Sumo de limão',1.5,'','img_033_1f42dde1d1a7235c.jpg','']]};
 let cart=[];let deliveryQuote=null;let menuAvailability={};let fiscalSettings={enabled:true,allow_at_order:true,allow_at_cash:true,portal_url:'',provider_mode:'portal',issuer:{},fields:[{key:'cpf_cnpj',label:'CPF ou CNPJ',enabled:true,required:false},{key:'nome_razao',label:'Nome / Razão social',enabled:true,required:false},{key:'email',label:'E-mail',enabled:true,required:false},{key:'telefone',label:'Telefone',enabled:true,required:false},{key:'cep',label:'CEP',enabled:true,required:false},{key:'endereco',label:'Endereço',enabled:true,required:false},{key:'numero',label:'Número',enabled:true,required:false},{key:'bairro',label:'Bairro',enabled:true,required:false},{key:'cidade',label:'Cidade',enabled:true,required:false},{key:'uf',label:'UF',enabled:true,required:false},{key:'observacoes',label:'Observações fiscais',enabled:true,required:false}]};let drinkSettings={refri_brands:['Coca-Cola'],juice_flavors:[],juice_price:0};const accomp=['Arroz','Salada de tomate','Salada de alface com tomate','Feijão tropeiro','Feijão de caldo','Batata frita'];
 data.Extras = (data.Extras || []).map(item => item[0] === 'Salada de alface com tomate' ? ['Salada Tomate e Alface', item[1], item[2]?.replace('Alface fresca com tomate.', 'Tomate e alface frescos.'), item[3], item[4]] : item);
 accomp.splice(1, 2, 'Salada Tomate e Alface');
@@ -1060,8 +1097,18 @@ function findMenuItemByName(name){
   }
   return null
 }
+async function loadLanchePrices(){
+  try{
+    const response=await fetch(PAGBANK_WORKER_URL+'/lanche-prices',{cache:'no-store'}),result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok||!result.prices)return;
+    const values={'Pão com ovo':result.prices.pao_com_ovo_cents,'Pão com queijo e ovo':result.prices.pao_com_queijo_e_ovo_cents};
+    for(const item of (data.Lanches||[]))if(Object.hasOwn(values,item[0]))item[1]=Number.isSafeInteger(values[item[0]])&&values[item[0]]>0?values[item[0]]/100:0;
+    render(document.getElementById('q')?.value||'');
+  }catch(e){console.warn('Preços dos lanches:',e)}
+}
 async function loadMenuAvailability(){
   void loadMenuExtraPortionPrices();
+  void loadLanchePrices();
   try{
     const r=await fetch(PAGBANK_WORKER_URL+'/menu-availability',{cache:'no-store'}),d=await r.json();
     if(r.ok&&d.ok&&d.items&&typeof d.items==='object')menuAvailability=d.items
@@ -1237,7 +1284,7 @@ function skewerPhoto(id) {
   return {load, renderSection, orderFields, escapeHtml};
 })();
 
-function render(filter=''){menu.innerHTML='';cats.innerHTML='';Object.entries(data).forEach(([cat,items])=>{let show=items.filter(x=>isMenuAvailable(x[0])&&(x[0]+' '+x[2]).toLowerCase().includes(filter.toLowerCase()));if(show.length){let b=document.createElement('button');b.textContent=cat;b.onclick=()=>document.getElementById('s-'+cat.replace(/\W/g,'')).scrollIntoView({behavior:'smooth'});cats.appendChild(b);let s=document.createElement('section');s.className='section';s.id='s-'+cat.replace(/\W/g,'');s.innerHTML='<h2>'+cat+'</h2>';show.forEach(x=>{let d=document.createElement('div');d.className='item';d.innerHTML=(x[3]?`<img src="${firstImg(x[3])}" alt="${x[0]}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<div class="ph">SEABRA<br>RESTAURANTE</div>`)+`<div><h3>${x[0]}</h3><div class="desc">${x[2]}</div><div class="price">${x[1]?BRL(x[1]):'Consultar'}</div></div>`;d.onclick=()=>openItem(x);s.appendChild(d)});menu.appendChild(s)}if(cat==='Hambúrgueres')SeabraSkewers.renderSection(filter)});ensureMerceariaTab()}render();q.oninput=e=>render(e.target.value);
+function render(filter=''){menu.innerHTML='';cats.innerHTML='';Object.entries(data).forEach(([cat,items])=>{let show=items.filter(x=>isMenuAvailable(x[0])&&(x[0]+' '+x[2]).toLowerCase().includes(filter.toLowerCase()));if(show.length){let b=document.createElement('button');b.textContent=cat;b.onclick=()=>document.getElementById('s-'+cat.replace(/\W/g,'')).scrollIntoView({behavior:'smooth'});cats.appendChild(b);let s=document.createElement('section');s.className='section';s.id='s-'+cat.replace(/\W/g,'');s.innerHTML='<h2>'+cat+'</h2>';show.forEach(x=>{let d=document.createElement('div');d.className='item';d.innerHTML=(x[3]?`<img src="${firstImg(x[3])}" alt="${x[0]}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<div class="ph">SEABRA<br>RESTAURANTE</div>`)+`<div><h3>${x[0]}</h3><div class="desc">${x[2]}</div><div class="price">${x[1]?BRL(x[1]):'Consultar'}</div></div>`;d.onclick=()=>openItem(x);s.appendChild(d)});menu.appendChild(s)}if(cat==='Lanches')SeabraSkewers.renderSection(filter)});ensureMerceariaTab()}render();q.oninput=e=>render(e.target.value);
 function choiceButtons(name,values,onchange=''){
   return '<div class="choice-grid">'+values.map(a=>`<label class="choice-chip"><input type="radio" name="${name}" value="${a}" ${onchange?`onchange="${onchange}"`:''}><span>${a}</span></label>`).join('')+'</div>';
 }
@@ -1538,7 +1585,8 @@ function openCart(){
           <div id="seabraScheduleDetails" hidden>
             <p class="field-note">O agendamento exige pagamento imediato. Os horários respeitam o mínimo operacional de preparo. O QR Code Pix será exibido aqui e poderá ser enviado ao WhatsApp informado.</p>
             <label for="seabraScheduleDay" style="display:block;margin-top:10px">Data do agendamento</label>
-            <input id="seabraScheduleDay" type="date" onchange="SeabraScheduledCheckout.loadSlots()" style="width:100%;margin-top:6px;padding:10px;border-radius:8px">
+            <input id="seabraScheduleDay" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/aaaa" oninput="SeabraScheduledCheckout.handleDayInput(this)" onchange="SeabraScheduledCheckout.loadSlots()" style="width:100%;margin-top:6px;padding:10px;border-radius:8px">
+            <p class="field-note">Digite na ordem que preferir: dia/mês/ano ou ano-mês-dia.</p>
             <label for="seabraScheduleTime" style="display:block;margin-top:10px">Horários disponíveis</label>
             <select id="seabraScheduleTime" disabled style="width:100%;margin-top:6px;padding:10px;border-radius:8px"><option value="">Escolha primeiro a data</option></select>
             <p id="seabraScheduleStatus" class="field-note" role="status" aria-live="polite"></p>
@@ -1558,8 +1606,8 @@ function openCart(){
 
       <div id="fiscalRequestArea"></div><fieldset id="seabraImmediatePayments" style="margin:16px 0;padding:0;border:0"><legend><b>Forma de pagamento</b></legend>
         <label style="display:block;margin-top:10px"><input type="radio" name="pay" value="Pix direto"> Pix direto (QR Code / Copia e Cola)</label>
-        <label style="display:block;margin-top:8px;opacity:.55"><input type="radio" name="pay" value="Cartão PagBank" disabled> Cartão pelo PagBank — temporariamente indisponível</label>
-        <div class="small" style="margin:5px 0 0 24px;color:#d8c7bb">Pagamento pelo PagBank está temporariamente indisponível. A estrutura permanece pronta para reativação.</div>
+        <label id="seabraCardPaymentLabel" style="display:block;margin-top:8px"><input type="radio" name="pay" value="Cartão PagBank"> Cartão pelo PagBank</label>
+        <div id="seabraCardPaymentNote" class="small" style="margin:5px 0 0 24px;color:#d8c7bb">Disponibilidade consultada no servidor.</div>
         <label style="display:block;margin-top:8px"><input type="radio" name="pay" value="Pagamento na entrega" checked> Pagar na entrega/retirada</label>
       </fieldset>
       <button id="seabraMainCheckout" onclick="checkout()">Continuar pedido</button>
@@ -1570,6 +1618,8 @@ function openCart(){
   renderOrderFields();
   update();
   renderFiscalRequestArea();
+  setupPaymentChoices();
+  void refreshPaymentMethods();
 }
 
 const seabraWhatsAppConsentPhones = new WeakMap();
@@ -2089,7 +2139,7 @@ function showScheduledPixPayment() {
       ${SeabraCheckout.feeMarkup(amounts,type,BRL)}
       <div class="cartline"><strong>Total do Pix</strong><strong>${BRL(amounts.total/100)}</strong></div>
     </div>
-    ${status === 'pago' ? '' : `<p class="small">Pague agora pelo aplicativo do seu banco. O restaurante vai confirmar o agendamento após conferir o pagamento. Se já pagou, aguarde a confirmação.</p>
+${status === 'pago' ? '' : `<p class="small"><strong>Forma de pagamento principal: Pix direto (QR Code / Copia e Cola).</strong> Pague agora pelo aplicativo do seu banco. O restaurante vai confirmar o agendamento após conferir o pagamento. Se já pagou, aguarde a confirmação.</p>
     <div id="pixQrCode" style="background:#fff;width:280px;max-width:100%;min-height:280px;margin:16px auto;padding:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"></div>
     <label for="pixPayloadText" style="display:block;margin-top:10px">Pix Copia e Cola</label>
     <textarea id="pixPayloadText" readonly style="width:100%;min-height:105px;margin-top:6px;padding:10px;border-radius:10px;color:#222;background:#fff"></textarea>
@@ -2103,7 +2153,10 @@ function showScheduledPixPayment() {
   if (status === 'pago') return;
   sheet.querySelector('#pixPayloadText').value = code;
   const box = sheet.querySelector('#pixQrCode');
-  if (/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(qrImage || '')) {
+  if (!/^000201[!-~]{20,490}$/.test(String(code || ''))) {
+    box.innerHTML = '<strong style="color:#b42318;text-align:center">O código Pix ainda não foi disponibilizado. Atualize o cardápio e tente gerar novamente.</strong>';
+    sheet.querySelector('#pixPayloadText').value = 'Código Pix indisponível no momento.';
+  } else if (/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(qrImage || '')) {
     const image = document.createElement('img');
     image.alt = 'QR Code Pix do agendamento';
     image.style.cssText = 'display:block;width:100%;height:auto;background:#fff;border-radius:10px';
@@ -2671,6 +2724,57 @@ async function payWithPagBank(dest,order){
   }
 }
 
+function setupPaymentChoices(){
+  const preferred=(()=>{try{return localStorage.getItem('seabraPreferredPayment')||''}catch{return ''}})();
+  const inputs=[...document.querySelectorAll('input[name="pay"]')];
+  inputs.forEach(input=>input.addEventListener('change',()=>{try{localStorage.setItem('seabraPreferredPayment',input.value)}catch{}}));
+  const selected=inputs.find(input=>input.value===preferred&&!input.disabled);
+  if(selected) selected.checked=true;
+}
+
+async function refreshPaymentMethods(){
+  const input=document.querySelector('input[name="pay"][value="Cartão PagBank"]');
+  const label=document.getElementById('seabraCardPaymentLabel');
+  const note=document.getElementById('seabraCardPaymentNote');
+  if(!input||!label||!note)return;
+  try{
+    const response=await fetch(PAGBANK_WORKER_URL+'/payment-methods',{cache:'no-store'});
+    const data=await response.json().catch(()=>({}));
+    const available=response.ok&&data.card===true;
+    input.disabled=!available;
+    label.style.opacity=available?'1':'.55';
+    note.textContent=available?'Cartão disponível pelo PagBank. A confirmação depende do retorno do PagBank.':'Cartão indisponível no momento; escolha Pix ou pagamento na entrega.';
+    if(!available&&input.checked){input.checked=false;document.querySelector('input[name="pay"][value="Pagamento na entrega"]')?.click()}
+    setupPaymentChoices();
+  }catch{
+    input.disabled=true;label.style.opacity='.55';note.textContent='Não foi possível consultar o cartão agora; escolha Pix ou pagamento na entrega.';
+  }
+}
+
+let seabraWaterOfferShown=false;
+function hasWaterInCart(){return cart.some(line=>/Água\s+(?:sem gás\s+)?500\s*ml|Água\s*1,5\s*L/i.test(String(line.name||'')))}
+function addWaterFromOffer(name){
+  const item=Object.values(data).flat().find(line=>line[0]===name);
+  if(!item)return;
+  const price=Number(item[1]||0);
+  cart.push({name:item[0],price,unitPrice:price,quantity:1,choices:[],obs:'',consult:false,img:firstImg(item[3]),kitchenItem:SeabraCheckout.kitchenItem(item,data),beverage:true});
+  update();
+}
+function showWaterOffer(){
+  if(seabraWaterOfferShown||hasWaterInCart())return false;
+  seabraWaterOfferShown=true;
+  sheet.innerHTML=`<button class="close" onclick="closeM()">Fechar</button>
+    <h2>Que tal adicionar uma água?</h2>
+    <p>Antes de concluir, aproveite para incluir uma bebida no pedido.</p>
+    <div style="display:grid;gap:10px;margin:16px 0">
+      <button type="button" onclick="addWaterFromOffer('Água sem gás 500 ml');closeM();void checkout()" style="text-align:left">Água mineral 500 ml — <b>R$ 4,00</b></button>
+      <button type="button" onclick="addWaterFromOffer('Água 1,5 L');closeM();void checkout()" style="text-align:left;background:#198754;border-color:#198754"><b>Melhor custo-benefício:</b> água mineral 1,5 litro — <b>R$ 8,00</b></button>
+    </div>
+    <button type="button" onclick="closeM();void checkout()">Continuar sem adicionar</button>`;
+  modal.style.display='flex';
+  return true;
+}
+
 async function checkout(){
   if (seabraScheduledSubmitBusy || !await SeabraPublicCalendar.ensureOpen()) return;
   const selectedType=document.getElementById('orderType')?.value||'';
@@ -2690,6 +2794,7 @@ async function checkout(){
   let dest=getOrderDestination();
   if(!dest) return;
   dest.fiscal=fiscalReq;
+  if(showWaterOffer()) return;
   const scheduled=SeabraScheduledCheckout.selection(dest.type);
   if(scheduled===false) return;
   if(scheduled){dest.scheduled_for=scheduled;await submitScheduledPix(dest);return;}
@@ -2821,4 +2926,11 @@ Promise.resolve().then(async()=>{
 @media(max-width:700px){.champions-grid{gap:6px}.champion-card{padding:6px}.champion-name{font-size:13px;overflow-wrap:anywhere}}
 .item img,.prodgallery img,.special-banner img,.champion-img,.champion-ph,#menu > .section:not(#s-espetinhos) > .item img{object-fit:contain;background:#fff;padding:6px}
 .prodgallery img{height:auto;min-height:220px}
+#menu > #s-espetinhos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 16px}
+#menu > #s-espetinhos > h2{grid-column:1/-1;margin:0}
+#menu > #s-espetinhos > .seabra-skewer-card{display:block;min-width:0;overflow:hidden;padding:0;border:1px solid #44372e;border-radius:14px;background:#211d1a}
+#menu > #s-espetinhos > .seabra-skewer-card .seabra-skewer-photo{width:100%;border-radius:0}
+#menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:10px}
+#menu > #s-espetinhos > .seabra-skewer-card h3{margin:0 0 5px;font-size:1rem}
+@media(max-width:420px){#menu > #s-espetinhos{gap:8px;padding:8px 10px}#menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:8px}#menu > #s-espetinhos > .seabra-skewer-card h3{font-size:.9rem}}
 </style></body></html>
