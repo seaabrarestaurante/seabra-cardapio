@@ -470,6 +470,14 @@ button[data-service-disabled]:disabled { opacity: .55; cursor: not-allowed; }
 .seabra-skewer-detail-photo{max-width:360px;margin:0 auto 12px}
 .seabra-skewer-options label small{display:block;color:var(--muted);margin-top:4px}
 </style>
+<style data-seabra-module="design-system-f55-public">
+:root{--ds-bg:#151311;--ds-surface:#211d1a;--ds-surface-2:#2a241f;--ds-text:#fff8ee;--ds-muted:#c3b8ab;--ds-primary:#d99a3c;--ds-border:#574536;--ds-font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-seabra-theme="grafite"]{--ds-bg:#111317;--ds-surface:#1b1f26;--ds-surface-2:#252b35;--ds-text:#f4f7fb;--ds-muted:#aab5c3;--ds-primary:#8aa4c2;--ds-border:#3b4654}
+body[data-seabra-theme="verde"]{--ds-bg:#101713;--ds-surface:#18251d;--ds-surface-2:#22362a;--ds-text:#f2fff5;--ds-muted:#b5c9ba;--ds-primary:#70bf7d;--ds-border:#3a5943}
+body[data-seabra-theme="azul"]{--ds-bg:#0e1725;--ds-surface:#172438;--ds-surface-2:#21324b;--ds-text:#f4f8ff;--ds-muted:#adbed2;--ds-primary:#6da4df;--ds-border:#3a5270}
+body[data-seabra-theme="claro"]{--ds-bg:#f2f5f7;--ds-surface:#fff;--ds-surface-2:#edf1f4;--ds-text:#18212a;--ds-muted:#596874;--ds-primary:#b46b00;--ds-border:#cbd5dc}
+body,button,input,select,textarea{font-family:var(--ds-font)!important}body{background:var(--ds-bg)!important;color:var(--ds-text)!important}.item,.section,.sheet,.modal-content,.cart,.status,.special-banner,.champion-card{background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}.item h3,.section h2,.sheet h2,.modal-content h2,.cart h2{color:var(--ds-text)!important}.item p,.item small,.muted,.availability-note{color:var(--ds-muted)!important}.item button,.sheet button,.cart button{border-radius:11px!important}.item .price,.item .item-price{color:var(--ds-primary)!important}input,select,textarea{background:var(--ds-surface-2)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
+</style>
 </head><body>
 <div class="hero" aria-label="Seabra Restaurante"></div><div class="status service-calendar" id="seabraPublicCalendar" data-state="checking">
   <div class="service-calendar-summary" role="status" aria-live="polite" aria-atomic="true">
@@ -2751,18 +2759,24 @@ async function refreshPaymentMethods(){
   }
 }
 
-let seabraWaterOfferShown=false;
+let seabraWaterOfferState='pending';
 function hasWaterInCart(){return cart.some(line=>/Água\s+(?:sem gás\s+)?500\s*ml|Água\s*1,5\s*L/i.test(String(line.name||'')))}
 function addWaterFromOffer(name){
   const item=Object.values(data).flat().find(line=>line[0]===name);
   if(!item)return;
   const price=Number(item[1]||0);
   cart.push({name:item[0],price,unitPrice:price,quantity:1,choices:[],obs:'',consult:false,img:firstImg(item[3]),kitchenItem:SeabraCheckout.kitchenItem(item,data),beverage:true});
+  seabraWaterOfferState='added';
   update();
 }
+function continueWithoutWater(){
+  seabraWaterOfferState='skipped';
+  closeM();
+  void checkout();
+}
 function showWaterOffer(){
-  if(seabraWaterOfferShown||hasWaterInCart())return false;
-  seabraWaterOfferShown=true;
+  if(hasWaterInCart()){seabraWaterOfferState='added';return false;}
+  if(seabraWaterOfferState!=='pending')return false;
   sheet.innerHTML=`<button class="close" onclick="closeM()">Fechar</button>
     <h2>Que tal adicionar uma água?</h2>
     <p>Antes de concluir, aproveite para incluir uma bebida no pedido.</p>
@@ -2770,7 +2784,7 @@ function showWaterOffer(){
       <button type="button" onclick="addWaterFromOffer('Água sem gás 500 ml');closeM();void checkout()" style="text-align:left">Água mineral 500 ml — <b>R$ 4,00</b></button>
       <button type="button" onclick="addWaterFromOffer('Água 1,5 L');closeM();void checkout()" style="text-align:left;background:#198754;border-color:#198754"><b>Melhor custo-benefício:</b> água mineral 1,5 litro — <b>R$ 8,00</b></button>
     </div>
-    <button type="button" onclick="closeM();void checkout()">Continuar sem adicionar</button>`;
+    <button type="button" onclick="continueWithoutWater()">Continuar sem adicionar</button>`;
   modal.style.display='flex';
   return true;
 }
@@ -2933,4 +2947,6 @@ Promise.resolve().then(async()=>{
 #menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:10px}
 #menu > #s-espetinhos > .seabra-skewer-card h3{margin:0 0 5px;font-size:1rem}
 @media(max-width:420px){#menu > #s-espetinhos{gap:8px;padding:8px 10px}#menu > #s-espetinhos > .seabra-skewer-card > div:last-child{padding:8px}#menu > #s-espetinhos > .seabra-skewer-card h3{font-size:.9rem}}
-</style></body></html>
+</style><script data-seabra-module="design-system-f55-public-script">
+(function(){const themes={seabra:true,grafite:true,verde:true,azul:true,claro:true};const theme=localStorage.getItem('seabraDesignTheme')||'seabra';document.body.dataset.seabraTheme=themes[theme]?theme:'seabra'})();
+</script></body></html>

@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><base href="../"><script>location.replace('../painel.html'+location.search+location.hash)</script><meta name="seabra-build" content="F128">
+<!doctype html><html lang="pt-BR"><head><meta name="seabra-build" content="F128">
 <style data-seabra-module="pedidos-f108.css">
 #pedidos .pedidos-intro {
   display: flex;
@@ -1171,6 +1171,14 @@ window.SeabraMenuConfig = (() => {
 #caixa .pending-card {min-width:0;overflow-wrap:anywhere}
 #caixa .cash-head {flex-wrap:wrap}
 </style>
+<style data-seabra-module="design-system-f55">
+:root{--ds-bg:#151311;--ds-surface:#211d1a;--ds-surface-2:#2a241f;--ds-input:#171513;--ds-text:#fff8ee;--ds-muted:#c3b8ab;--ds-primary:#d99a3c;--ds-primary-strong:#b87420;--ds-on-primary:#1d1308;--ds-accent:#198754;--ds-border:#574536;--ds-shadow:0 14px 32px rgba(0,0,0,.22);--ds-radius:16px;--ds-font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-seabra-theme="grafite"]{--ds-bg:#111317;--ds-surface:#1b1f26;--ds-surface-2:#252b35;--ds-input:#12161c;--ds-text:#f4f7fb;--ds-muted:#aab5c3;--ds-primary:#8aa4c2;--ds-primary-strong:#5f7f9f;--ds-on-primary:#0c1117;--ds-accent:#35b58a;--ds-border:#3b4654}
+body[data-seabra-theme="verde"]{--ds-bg:#101713;--ds-surface:#18251d;--ds-surface-2:#22362a;--ds-input:#101a14;--ds-text:#f2fff5;--ds-muted:#b5c9ba;--ds-primary:#70bf7d;--ds-primary-strong:#438b55;--ds-on-primary:#08130c;--ds-accent:#e5b45d;--ds-border:#3a5943}
+body[data-seabra-theme="azul"]{--ds-bg:#0e1725;--ds-surface:#172438;--ds-surface-2:#21324b;--ds-input:#0d1623;--ds-text:#f4f8ff;--ds-muted:#adbed2;--ds-primary:#6da4df;--ds-primary-strong:#477db6;--ds-on-primary:#081321;--ds-accent:#45c8b0;--ds-border:#3a5270}
+body[data-seabra-theme="claro"]{--ds-bg:#f2f5f7;--ds-surface:#fff;--ds-surface-2:#edf1f4;--ds-input:#fff;--ds-text:#18212a;--ds-muted:#596874;--ds-primary:#b46b00;--ds-primary-strong:#8d4f00;--ds-on-primary:#fff;--ds-accent:#16845d;--ds-border:#cbd5dc;--ds-shadow:0 12px 28px rgba(30,50,70,.12)}
+body,button,input,select,textarea{font-family:var(--ds-font)!important}body{background:var(--ds-bg)!important;color:var(--ds-text)!important}.card,.business-group,.business-group-content,.table-wrap,.management-shell,.kphoto-card{background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important;box-shadow:var(--ds-shadow)}.card h2,.card h3,.module-head h2,.module-head h3,.business-group summary{color:var(--ds-text)}.muted,.module-head p,.business-group-content p{color:var(--ds-muted)!important}input,select,textarea{background:var(--ds-input)!important;color:var(--ds-text)!important;border:1px solid var(--ds-border)!important;border-radius:10px!important}button.btn,.btn,.mgmt-tab{border-radius:11px!important;border-color:var(--ds-border)!important}button.btn:not(.secondary):not(.blue),.btn.green{background:var(--ds-primary)!important;color:var(--ds-on-primary)!important}.btn.secondary,.btn.blue,.mgmt-tab{background:var(--ds-surface-2)!important;color:var(--ds-text)!important}.mgmt-tab.active{background:var(--ds-primary)!important;color:var(--ds-on-primary)!important}.business-group{border:1px solid var(--ds-border)!important;border-radius:var(--ds-radius)!important;overflow:hidden}.business-group>summary{padding:16px 18px;font-weight:900;background:var(--ds-surface-2)}.business-group-content{padding:18px}.business-group-content>.card{border-radius:14px;margin-top:14px}.business-form{gap:14px!important}.business-form label,.filters label{color:var(--ds-muted);font-weight:700}.design-system-panel{border:1px solid var(--ds-border)!important}.design-theme-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px;margin-top:14px}.design-theme-choice{min-height:72px;text-align:left;padding:12px;border:1px solid var(--ds-border)!important;border-radius:14px!important;background:var(--ds-surface-2)!important;color:var(--ds-text)!important;font-weight:900;cursor:pointer}.design-theme-choice:hover,.design-theme-choice.active{outline:3px solid color-mix(in srgb,var(--ds-primary) 55%,transparent);border-color:var(--ds-primary)!important}.design-theme-swatch{display:block;width:28px;height:28px;border-radius:50%;margin-bottom:8px;border:2px solid rgba(255,255,255,.5)}.business-audit-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}.business-audit-actions label{display:grid;gap:6px;font-size:12px;font-weight:800;color:var(--ds-muted)}#businessBillingGroup .business-group-content{max-width:1380px;margin:auto}#businessBillingGroup .business-form{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:start}#businessBillingGroup .business-form>label{grid-column:span 4}#businessBillingGroup .business-form>label:has(textarea),#businessBillingGroup .business-form>label:has(select){grid-column:span 6}#businessBillingGroup .business-form .business-form{grid-column:1/-1}#businessBillingGroup .card{padding:18px}@media(max-width:900px){.design-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#businessBillingGroup .business-form>label,#businessBillingGroup .business-form>label:has(textarea),#businessBillingGroup .business-form>label:has(select){grid-column:1/-1}}
+</style>
 </head><body><div class="wrap"><div class="top"><div class="brand"><h1>Seabra Restaurante — GAMA F</h1><div class="muted">Operação, cozinha, caixa e gerenciamento</div></div><div><button id="soundBtn" class="btn sound" onclick="toggleSound()">🔔 Ativar som</button> <button class="btn secondary" onclick="refreshCurrent()">Atualizar</button></div></div>
 <div class="tabs"><button class="btn active" id="tabTodos" onclick="show('todos')">Operação</button><button class="btn secondary" id="tabCozinha" onclick="show('cozinha')">🍳 Cozinha</button><button class="btn secondary" id="tabPedidos" onclick="show('pedidos')">Pedidos</button><button class="btn secondary" id="tabCaixa" onclick="show('caixa')">💳 Caixa</button><button class="btn secondary" id="tabGestao" onclick="show('gestao')">📊 Gerenciamento</button></div>
 <section id="todos" class="view active"><div class="summary"><div class="metric"><b id="mTotal">0</b><span>Pedidos ativos</span></div><div class="metric"><b id="mPrep">0</b><span>Na cozinha</span></div><div class="metric"><b id="mPay">0</b><span>Pagamento pendente</span></div><div class="metric"><b id="mCancel">0</b><span>Cancelados / inativos</span></div></div><div id="orders" class="orders"></div></section>
@@ -1360,34 +1368,6 @@ window.SeabraMenuConfig = (() => {
   </div>
 </div>
 
-<div class="module-head">
-  <div><span class="module-num">2</span><h2>Previsão do tempo — próximos 7 dias</h2>
-  <p>Previsão oficial para Feira de Santana, atualizada automaticamente a partir do CPTEC/INPE.</p></div>
-</div>
-
-<div class="card weekly-weather-card">
-  <div class="weekly-weather-header">
-    <div>
-      <div class="weekly-weather-location">📍 Feira de Santana — BA</div>
-      <div id="weeklyWeatherStatus" class="muted">Carregando previsão oficial...</div>
-    </div>
-    <div class="weekly-weather-actions">
-      <button class="btn secondary" onclick="loadWeeklyWeather(true)">↻ Atualizar agora</button>
-      <a class="btn secondary" href="https://www7.cptec.inpe.br/" target="_blank" rel="noopener">CPTEC/INPE</a>
-      <a class="btn secondary" href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener">Avisos INMET</a>
-    </div>
-  </div>
-
-  <div id="weeklyWeatherGrid" class="weekly-weather-grid">
-    <div class="weekly-weather-loading">Buscando os dados oficiais...</div>
-  </div>
-
-  <div class="weekly-weather-footer">
-    <span><b>Fonte principal:</b> CPTEC/INPE — previsão oficial de 7 dias.</span>
-    <span><b>Monitoramento e avisos:</b> INMET.</span>
-    <span>Atualização automática ao abrir esta aba e a cada 60 minutos.</span>
-  </div>
-</div>
 <div class="module-head"><div><span class="module-num">3</span><h2>Relatórios de faturamento</h2><p>Detalhamento do período e do turno selecionado abaixo.</p></div></div><div class="card"><div class="filters"><label>De <input type="date" id="startDate"></label><label>Até <input type="date" id="endDate"></label><label><input type="checkbox" id="includeCancelled"> Incluir cancelados</label><label><input type="checkbox" id="includeEditedOriginals"> Incluir versões originais editadas</label><label>Relatório <select id="reportExportType"><option value="daily">Resumo diário/turno</option><option value="orders_full">Pedidos completos</option><option value="payments">Pagamentos</option><option value="billing">Pedidos de faturamento</option><option value="abc_revenue">Curva ABC de faturamento</option><option value="abc_profit">Curva ABC de lucro</option></select></label><button class="btn" onclick="loadReports()">Aplicar</button><button class="btn secondary" onclick="exportExcel()">Exportar Excel</button></div></div><div class="daily-selected-view">
   <div><span>Detalhamento atual</span><b id="dailySelectedShiftLabel">Almoço + Janta</b></div>
   <div class="muted" id="dailySelectedShiftHours">Turnos configurados</div>
@@ -1511,7 +1491,6 @@ window.SeabraMenuConfig = (() => {
 <div class="module-head"><div><span class="module-num">10</span><h2>Itens de Caixa e preços</h2><p>Preços, categorias e disponibilidade dos itens de balcão/mercearia.</p></div></div><div class="card"><div class="muted" style="margin-bottom:10px">Preço • categoria • disponibilidade no Caixa/Balcão • disponibilidade no cardápio público.</div><div id="cashCatalog"></div><button class="btn green" style="margin-top:12px" onclick="saveCashCatalog()">Salvar itens de caixa</button></div>
 
 
-<div class="module-head"><div><span class="module-num">11</span><h2>Auditoria — edições e cancelamentos</h2><p>Histórico das alterações operacionais realizadas no período.</p></div></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Ação</th><th>Responsável</th><th>Motivo</th><th>Data/hora</th></tr></thead><tbody id="auditRows"></tbody></table></div>
 </div><div id="mgmtFiscalPane" class="mgmt-pane"><div class="module-head"><div><span class="module-num">1</span><h2>Documentos fiscais dos pedidos</h2><p>Configuração de solicitação, emissor e dados fiscais do cliente.</p></div></div>
 <div class="card">
  <div class="two">
@@ -1658,6 +1637,31 @@ window.SeabraMenuConfig = (() => {
 <div class="module-head"><div><span class="module-num">2</span><h2>Custos por item</h2><p>Registre o custo médio dos produtos para apoiar margem e rentabilidade.</p></div></div><div class="card"><div class="muted">Informe o custo médio unitário de cada item vendido.</div><div class="table-wrap" style="margin-top:10px"><table class="cost-table"><thead><tr><th>Produto</th><th>Custo médio (R$)</th><th>Atualizado</th></tr></thead><tbody id="productCostRows"></tbody></table></div><button class="btn" style="margin-top:10px" onclick="saveProductCosts()">Salvar custos dos produtos</button></div>
 </div>
 <div id="mgmtBusinessPane" class="mgmt-pane">
+<section class="card design-system-panel" aria-labelledby="designSystemTitle">
+  <div class="module-head"><div><span class="module-num">0</span><h2 id="designSystemTitle">Aparência do sistema</h2><p>Escolha um dos cinco temas. A seleção é visual e não altera dados, cálculos ou regras de negócio.</p></div></div>
+  <div class="design-theme-grid" role="group" aria-label="Escolher tema visual">
+    <button type="button" class="design-theme-choice" data-theme-choice="seabra"><span class="design-theme-swatch" style="background:linear-gradient(135deg,#d99a3c,#211d1a)"></span>Seabra Original</button>
+    <button type="button" class="design-theme-choice" data-theme-choice="grafite"><span class="design-theme-swatch" style="background:linear-gradient(135deg,#8aa4c2,#1b1f26)"></span>Grafite Premium</button>
+    <button type="button" class="design-theme-choice" data-theme-choice="verde"><span class="design-theme-swatch" style="background:linear-gradient(135deg,#70bf7d,#18251d)"></span>Verde Bistrô</button>
+    <button type="button" class="design-theme-choice" data-theme-choice="azul"><span class="design-theme-swatch" style="background:linear-gradient(135deg,#6da4df,#172438)"></span>Azul Executivo</button>
+    <button type="button" class="design-theme-choice" data-theme-choice="claro"><span class="design-theme-swatch" style="background:linear-gradient(135deg,#b46b00,#fff)"></span>Claro Elegante</button>
+  </div>
+  <p id="designThemeStatus" class="muted" role="status" aria-live="polite">Tema Seabra Original selecionado.</p>
+</section>
+<details class="business-group" id="businessAuditGroup">
+  <summary>Auditoria — edições e cancelamentos</summary>
+  <div class="business-group-content">
+    <div class="module-head"><div><span class="module-num">1</span><h2>Relatório de auditoria</h2><p>Este relatório só é consultado quando você solicitar. Ele registra edições e cancelamentos, com responsável, motivo e data/hora.</p></div></div>
+    <div class="business-audit-actions">
+      <label>Data inicial<input id="auditStartDate" type="date"></label>
+      <label>Data final<input id="auditEndDate" type="date"></label>
+      <button type="button" class="btn" onclick="loadBusinessAuditReport()">Gerar relatório</button>
+      <button type="button" class="btn secondary" onclick="exportBusinessAuditReport()">Exportar CSV</button>
+    </div>
+    <p id="auditReportStatus" class="muted" role="status">Nenhum relatório solicitado.</p>
+    <div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Ação</th><th>Responsável</th><th>Motivo</th><th>Data/hora</th></tr></thead><tbody id="businessAuditRows"><tr><td colspan="5" class="muted">Clique em “Gerar relatório” para consultar.</td></tr></tbody></table></div>
+  </div>
+</details>
 
 <section id="seabraHotelHistory" class="business-review" aria-labelledby="brHotelHistoryTitle">
   <div class="module-head"><div><h2 id="brHotelHistoryTitle">Ocupação, pedidos e faturamento</h2><p>Acompanhe o movimento do restaurante em relação à hospedagem.</p></div></div>
@@ -1701,6 +1705,78 @@ window.SeabraMenuConfig = (() => {
     <p class="muted">Os cenários aplicam os ajustes de demanda do hotel. Quando o almoço ainda não consta na grade, a linha de piloto usa os dias de jantar como referência de hospedagem.</p>
   </div>
 </section>
+<details class="business-group" id="businessBillingGroup" open>
+  <summary>Faturamento empresarial</summary>
+  <div class="business-group-content">
+    <div class="module-head"><div><span class="module-num">6</span><h2>Empresas, empregados e quitação</h2><p>Cadastre as empresas que compram por faturamento, configure descontos e preços negociados e acompanhe os saldos em aberto.</p></div></div>
+    <div class="card">
+      <h3>Empresa para faturamento</h3>
+      <form id="billingCompanyForm" class="business-form" onsubmit="return SeabraBillingAdmin.saveCompany(event)">
+        <input id="billingCompanyKey" type="hidden">
+        <label>Nome da empresa <input id="billingCompanyName" required maxlength="160"></label>
+        <label>CNPJ <input id="billingCompanyCnpj" required inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Telefone <input id="billingCompanyPhone" type="tel" maxlength="80"></label>
+        <label>Responsável <input id="billingCompanyResponsible" maxlength="120"></label>
+        <label>Código da empresa <input id="billingCompanyCode" required maxlength="60"></label>
+        <label class="close-toggle"><input id="billingDiscountEnabled" type="checkbox"> Aplicar desconto nesta empresa</label>
+        <div id="billingDiscountFields" class="business-form" hidden>
+          <label>Percentual de desconto (%) <input id="billingDiscountPercent" type="number" min="0" max="100" step="0.01" value="0"></label>
+          <label>Aplicar desconto em <select id="billingDiscountScope"><option value="all">Todos os pratos, bebidas e extras</option><option value="selected">Somente itens selecionados</option></select></label>
+          <label>Itens com desconto (um por linha) <textarea id="billingDiscountItems" rows="3" placeholder="Preencha somente se escolher itens selecionados"></textarea></label>
+        </div>
+        <label>Modelo de preço negociado <select id="billingPricingMode"><option value="none">Não utilizar preço fixo</option><option value="unit">Preço unitário por produto</option><option value="meal">Valor fixo por refeição</option></select></label>
+        <div id="billingFixedFields" class="business-form" hidden>
+          <label>Valor fixo por refeição (R$) <input id="billingFixedMeal" type="number" min="0" step="0.01" value="0"></label>
+          <label>Pratos e preços fixos (um por linha: Nome | valor | exclusivo) <textarea id="billingFixedItems" rows="4" placeholder="Prato da empresa | 25,00 | sim"></textarea></label>
+        </div>
+        <label class="close-toggle"><input id="billingCompanyMenuEnabled" type="checkbox"> Gerar cardápio empresarial e QR Code específico</label>
+        <div class="actions"><button class="btn green" type="submit">Salvar empresa</button><button class="btn secondary" type="button" onclick="SeabraBillingAdmin.clearCompany()">Limpar</button></div>
+      </form>
+      <p id="billingCompanyStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
+      <h3>Empresas e empregados cadastrados</h3>
+      <div id="billingCompaniesList" class="mini-list">Carregando...</div>
+    </div>
+    <div class="card">
+      <h3>Adicionar empregado</h3>
+      <div class="business-form">
+        <label>Empresa <select id="billingEmployeeCompany"></select></label>
+        <label>Nome do empregado <input id="billingEmployeeName" maxlength="120"></label>
+        <label>Código do empregado <input id="billingEmployeeCode" maxlength="60"></label>
+      </div>
+      <button class="btn green" type="button" onclick="SeabraBillingAdmin.saveEmployee()">Salvar empregado</button>
+      <p id="billingEmployeeStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
+      <h3>Relatório e quitação de faturamentos</h3>
+      <div class="business-form business-period">
+        <label>Empresa <select id="billingReportCompany"><option value="">Todas</option></select></label>
+        <label>CNPJ <input id="billingReportCnpj" inputmode="numeric"></label>
+        <label>Empregado <select id="billingReportEmployee"><option value="">Todos</option></select></label>
+        <label>Data inicial <input id="billingReportStart" type="date"></label>
+        <label>Data final <input id="billingReportEnd" type="date"></label>
+        <label>Status <select id="billingReportStatus"><option value="pendentes">Em aberto e parciais</option><option value="aberto">Em aberto</option><option value="parcial">Parciais</option><option value="quitado">Quitados</option><option value="todos">Todos</option></select></label>
+      </div>
+      <div class="actions"><button class="btn blue" type="button" onclick="SeabraBillingAdmin.loadReport()">Atualizar faturamentos</button><button class="btn secondary" type="button" onclick="SeabraBillingAdmin.exportReport()">Exportar relatório</button></div>
+      <div id="billingReportSummary" class="business-metrics"></div>
+      <div class="business-table"><table><thead><tr><th><input id="billingSelectAll" type="checkbox" aria-label="Selecionar todos"></th><th>Pedido</th><th>Data</th><th>Empresa / CNPJ</th><th>Empregado</th><th>Total</th><th>Recebido</th><th>Saldo</th><th>Status</th></tr></thead><tbody id="billingReportRows"></tbody></table></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Registrar quitação</h3>
+        <div class="business-form">
+          <label>Forma de recebimento <select id="billingSettleMethod"><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Transferência</option><option>Outro</option></select></label>
+          <label>Data real do recebimento <input id="billingSettleDate" type="date"></label>
+          <label>Valor parcial (R$) <input id="billingSettleAmount" type="number" min="0.01" step="0.01" placeholder="Vazio = quitar tudo"></label>
+          <label>Responsável <input id="billingSettleResponsible" value="Caixa" maxlength="120"></label>
+          <label>Observação <input id="billingSettleNote" maxlength="500"></label>
+          <label class="close-toggle"><input id="billingSettleFiscal" type="checkbox"> Solicitar registro fiscal</label>
+        </div>
+        <button class="btn green" type="button" onclick="SeabraBillingAdmin.settleSelected()">Quitar selecionados</button>
+        <p id="billingSettleStatus" class="muted" role="status"></p>
+      </div>
+    </div>
+  </div>
+</details>
   <details class="business-group" id="seabraDailyClose">
   <summary>Fechamentos do almoço e do jantar e previsão</summary>
   <div class="business-group-content">
@@ -3352,6 +3428,23 @@ function resetBusinessSimulator(){
   applyBusinessSimulatorState(BUSINESS_SIM_DEFAULTS)
 }
 
+const SEABRA_DESIGN_THEMES={seabra:'Seabra Original',grafite:'Grafite Premium',verde:'Verde Bistrô',azul:'Azul Executivo',claro:'Claro Elegante'};
+function applySeabraDesignTheme(theme){
+  const selected=Object.prototype.hasOwnProperty.call(SEABRA_DESIGN_THEMES,theme)?theme:'seabra';
+  document.body.dataset.seabraTheme=selected;
+  localStorage.setItem('seabraDesignTheme',selected);
+  document.querySelectorAll('[data-theme-choice]').forEach(button=>button.classList.toggle('active',button.dataset.themeChoice===selected));
+  const status=document.getElementById('designThemeStatus');
+  if(status)status.textContent=`Tema ${SEABRA_DESIGN_THEMES[selected]} selecionado.`;
+}
+function initSeabraDesignSystem(){
+  document.querySelectorAll('[data-theme-choice]').forEach(button=>{
+    if(button.dataset.themeBound)return;
+    button.dataset.themeBound='1';
+    button.addEventListener('click',()=>applySeabraDesignTheme(button.dataset.themeChoice));
+  });
+  applySeabraDesignTheme(localStorage.getItem('seabraDesignTheme')||'seabra');
+}
 function showMgmtPane(p){
   const valid=['daily','fiscal','purchases','technical','business','people'];
   if(!valid.includes(p))p='daily';
@@ -3382,7 +3475,7 @@ function showMgmtPane(p){
   });
 
   if(p==='daily'){
-    startWeeklyWeatherAutoUpdate();loadReports();loadMenuAvailability();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadCashItems();loadOrderTrackingSettings();
+    loadReports();loadMenuAvailability();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadCashItems();loadOrderTrackingSettings();
     loadMenuExtraPortionPrices();loadLanchePrices();
   }else if(p==='fiscal'){
     loadFiscalSettings();renderReceiptManagementOrders();
@@ -3584,11 +3677,14 @@ function sendPersonWhatsApp(k){
 function show(v){if(!['todos','cozinha','pedidos','caixa','gestao'].includes(v))v='todos';activeView=v;window.SeabraBebidas?.render();seabraRenderRoomNotices();localStorage.setItem('seabraActiveView',v);document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById(v).classList.add('active');document.querySelectorAll('.tabs .btn').forEach(x=>x.classList.remove('active'));document.getElementById({todos:'tabTodos',cozinha:'tabCozinha',pedidos:'tabPedidos',caixa:'tabCaixa',gestao:'tabGestao'}[v]).classList.add('active');if(v==='caixa')setTimeout(()=>toggleCounterCatalog(false),0);if(v==='gestao'){let p=localStorage.getItem('seabraMgmtPane')||'daily';showMgmtPane(p)}else renderAll()}
 let loadingOrders=false;async function loadOrders(){if(loadingOrders||document.hidden)return;loadingOrders=true;try{let d=await api('/staff-orders?include_cancelled=1'),fresh=d.orders||[],ids=new Set(fresh.filter(active).map(x=>x.order_key));if(lastIds.size&&[...ids].some(x=>!lastIds.has(x)))beep();lastIds=ids;orders=fresh;window.SeabraBebidas?.sync(fresh);renderAll();refreshCounterMergeOrders()}catch(e){console.error(e)}finally{loadingOrders=false}}
 function refreshCounterMergeOrders(){let s=document.getElementById('counterMergeOrder');if(!s)return;let current=s.value,list=orders.filter(o=>active(o)&&!seabraScheduledPixRequired(o)&&Number(o.payment_paid_cents||0)<Number(o.total_cents||0));s.innerHTML='<option value="">Venda independente de balcão</option>'+list.map(o=>`<option value="${esc(o.order_key)}">${esc(g(o))} — ${esc(o.destination_details||o.customer_name||'Pedido')} — ${C(o.total_cents)}</option>`).join('');if(list.some(o=>o.order_key===current))s.value=current}
-function itemObs(i){let d=String(i.description||'');let m=d.match(/Obs\.:\s*(.*?)(?:\s*\||$)/i);return m?m[1]:''}
-function itemChoices(i){let d=String(i.description||'');let m=d.match(/Opções:\s*(.*?)(?:\s*\|\s*Obs\.:|$)/i);return m?m[1].trim():''}
+function itemObs(i){let d=String(i.description||'');let m=d.match(/Obs\.:\s*(.*?)(?:\s*\||$)/i);return m?cleanKitchenChoiceText(m[1]):''}
+function cleanKitchenChoiceText(value){return String(value||'').replace(/\b(?:99|00)\)\s*/g,' ').replace(/\s{2,}/g,' ').replace(/\s+([,;])/g,'$1').replace(/([,;])\s*$/,'').trim()}
+function itemChoices(i){let d=String(i.description||'');let m=d.match(/Opções:\s*(.*?)(?:\s*\|\s*Obs\.:|$)/i);return cleanKitchenChoiceText(m?m[1]:'')}
 const KITCHEN_EXTRA_NAMES=new Set(['ovo','batata frita','salada tomate e alface','salada de tomate e alface','salada de alface com tomate','arroz','feijão','feijao','feijão tropeiro','feijao tropeiro','feijão de caldo','feijao de caldo','sumo de limão','sumo de limao']);
 function kitchenNormalize(value){return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
 function isKitchenExtraLabel(value){const label=kitchenNormalize(value);return /^extra\b/.test(label)||KITCHEN_EXTRA_NAMES.has(label.replace(/\s*\([^)]*\)\s*$/,''))}
+function isKitchenChoiceExtra(value){return /^extra\b/.test(kitchenNormalize(value))}
+function isKitchenBeverageChoice(value){return /\b(agua|água|refrigerante|coca|pepsi|guarana|guaraná|suco|sumo|cafe|café|heineken|cerveja|energetico|energético|shake|bebida)\b/.test(kitchenNormalize(value))}
 function isKitchenExtraItem(item){return isKitchenExtraLabel(item?.name)}
 if(!document.getElementById('seabraKitchenExtraStyle')){const style=document.createElement('style');style.id='seabraKitchenExtraStyle';style.textContent='.kextras{margin-top:9px;padding:10px;border:2px solid #f0a51c;border-radius:10px;background:#3a2205;color:#fff1bd;font-weight:900}.kextras strong{display:block;color:#fff;font-size:12px;margin-bottom:5px}.kextra-line{padding:4px 0;border-top:1px solid rgba(255,211,109,.35);font-size:12px}.kextra-badge{display:inline-block;margin:5px 0;padding:5px 8px;border-radius:999px;background:#f0a51c;color:#21150a;font-size:11px;font-weight:1000}.kitchen-extra-card{border-color:#f0a51c!important;background:#2b1c0b!important';document.head.append(style)}
 function itemMeatPoint(i){let c=itemChoices(i),m=c.match(/(?:^|,\s*)(Bem passado|Ao ponto|Mal passado)(?:,|$)/i);return m?m[1]:''}
@@ -4146,16 +4242,18 @@ function renderKitchenDish({order,item,elapsed,destination,hasDrink,schedule,fir
   const choices=Array.isArray(item.skewer?.sides) ? item.skewer.sides :
     itemChoices(item).split(/,\s*/).filter(choice=>choice&&choice.toLowerCase()!==point.toLowerCase());
   const parmegiana=kitchenParmegianaChoice(item,choices);
-  const displayedChoices=choices.filter(choice=>choice!==parmegiana?.choice);
-  const extraChoices=displayedChoices.filter(isKitchenExtraLabel);
-  const mainChoices=displayedChoices.filter(choice=>!isKitchenExtraLabel(choice));
+  const displayedChoices=choices.filter(choice=>choice!==parmegiana?.choice).map(cleanKitchenChoiceText).filter(Boolean);
+  const kitchenVisibleChoices=displayedChoices.filter(choice=>!isKitchenBeverageChoice(choice));
+  const extraChoices=kitchenVisibleChoices.filter(isKitchenChoiceExtra);
+  const mainChoices=kitchenVisibleChoices.filter(choice=>!isKitchenChoiceExtra(choice));
+  const accompanimentChoices=mainChoices;
   const extraItem=isKitchenExtraItem(item);
   const delayClass=schedule?(schedule.overdue?'item-critical':''):elapsed>estimate?'item-critical':elapsed>=Math.round(estimate*.8)?'item-overdue':'';
   const itemIndex=order.items.indexOf(item);
   const quantity=kitchenItemQuantity(item);
   const priorityDestination=order.origin_type==='Quarto' || order.origin_type==='Retirada';
   return `<div class="kphoto-card kitchen-plate ${extraItem?'kitchen-extra-card ':''}${delayClass}" data-order-key="${esc(order.order_key)}" data-kitchen-group="${group}" data-kitchen-join="${join}"${multiplePlates ? ' data-kitchen-multi' : ''}>
-    <div class="kplate-context"><strong>${g(order)}</strong>${priorityDestination ? '' : `<span>${esc(destination)}</span>`}${hasDrink?'<span class="k-drink-note">Tem bebida</span>':''}</div>
+    <div class="kplate-context"><strong>${g(order)}</strong>${priorityDestination ? '' : `<span>${esc(destination)}</span>`}</div>
     ${priorityDestination ? `<div class="kplate-destino-prioritario"><span aria-hidden="true">${order.origin_type==='Quarto'?'🛏️':'🛍️'}</span><span>${esc(destination)}</span></div>` : ''}
     <div class="kplate-picture">${skewerPhoto || (photo?`<img src="${esc(photo)}" alt="${esc(item.name)}">`:'<div class="kphoto-placeholder">🍽️</div>')}</div>
     ${extraItem?'<div class="kextra-badge">ADICIONAL / EXTRA — preparar separado</div>':''}
@@ -4163,7 +4261,7 @@ function renderKitchenDish({order,item,elapsed,destination,hasDrink,schedule,fir
     ${parmegiana?`<div class="kplate-protein" data-protein="${esc(parmegiana.label)}"><span>PROTEÍNA</span><strong>${esc(parmegiana.label||'Confirmar escolha')}</strong></div>`:''}
     ${schedule?seabraScheduleKitchenTiming(order,schedule):`<div class="kplate-estimate">${elapsed} min de espera · prazo ~${estimate} min</div>`}
     ${order.origin_type==='Quarto'?'':seabraSchedulePrepButton(order,schedule,first)}
-    ${mainChoices.length?`<div class="kchoice-photos">${mainChoices.map(choice=>{
+    ${accompanimentChoices.length?`<div class="kchoice-photos"><strong class="kchoice-heading" style="display:block;width:100%;margin-bottom:6px;color:#ffd36d">ACOMPANHAMENTOS</strong>${accompanimentChoices.map(choice=>{
       const image=choiceImage(choice);
       return image?`<div><img src="${esc(image)}" alt=""><small>${esc(choice)}</small></div>`:`<span>${esc(choice)}</span>`;
     }).join('')}</div>`:''}
@@ -6421,8 +6519,6 @@ function renderDailyShiftDetail(){
   if(pr)pr.innerHTML=Object.entries(a.products).sort((x,y)=>y[1].qty-x[1].qty).map(([k,v],i)=>`<tr><td>${i===0?'🏆 ':''}${esc(k)}</td><td>${v.qty}</td><td>${C(v.rev)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Sem vendas neste turno.</td></tr>';
   let wr=document.getElementById('weatherRows');
   if(wr)wr.innerHTML=Object.entries(a.weather).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${C(v.rev)}</td><td>${v.tn?(v.temp/v.tn).toFixed(1)+' °C':'—'}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Sem vendas neste turno.</td></tr>';
-  let ar=document.getElementById('auditRows'),aud=dailyArchiveFor(dailyShiftView);
-  if(ar)ar.innerHTML=aud.map(x=>`<tr><td>${esc(x.order_key)}</td><td>${esc(x.archive_action)}</td><td>${esc(x.archive_responsible_name)}</td><td>${esc(x.archive_reason)}</td><td>${esc(x.archived_at_utc)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhum registro de auditoria neste turno.</td></tr>';
   ['all','lunch','dinner'].forEach(k=>{
     let b=document.getElementById(k==='all'?'dailyShiftAllBtn':k==='lunch'?'dailyShiftLunchBtn':'dailyShiftDinnerBtn');
     if(b){b.classList.toggle('active',k===dailyShiftView);b.classList.toggle('secondary',k!==dailyShiftView)}
@@ -6437,6 +6533,25 @@ function setDailyShiftView(mode){
   dailyShiftView=mode;
   localStorage.setItem('seabraDailyShiftView',mode);
   renderDailyShiftReports()
+}
+let businessAuditReport=[];
+async function loadBusinessAuditReport(){
+  const start=document.getElementById('auditStartDate'),end=document.getElementById('auditEndDate'),rows=document.getElementById('businessAuditRows'),status=document.getElementById('auditReportStatus');
+  const s=start?.value||document.getElementById('startDate')?.value||nowISO(),e=end?.value||document.getElementById('endDate')?.value||nowISO();
+  if(start&&!start.value)start.value=s;if(end&&!end.value)end.value=e;
+  if(s>e){if(status)status.textContent='A data inicial não pode ser posterior à data final.';return}
+  if(status)status.textContent='Consultando auditoria...';
+  try{
+    const reply=await api('/staff-archive?start='+encodeURIComponent(s)+'&end='+encodeURIComponent(e));
+    businessAuditReport=Array.isArray(reply.archive)?reply.archive:[];
+    if(rows)rows.innerHTML=businessAuditReport.map(x=>`<tr><td>${esc(x.order_key)}</td><td>${esc(x.archive_action)}</td><td>${esc(x.archive_responsible_name)}</td><td>${esc(x.archive_reason)}</td><td>${esc(x.archived_at_utc)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhum registro no período informado.</td></tr>';
+    if(status)status.textContent=`Relatório gerado: ${businessAuditReport.length} registro(s), de ${s} a ${e}.`;
+  }catch(error){if(status)status.textContent='Não foi possível gerar o relatório agora.';if(rows)rows.innerHTML='<tr><td colspan="5" class="muted">Falha ao consultar a auditoria.</td></tr>';console.warn('Auditoria:',error)}
+}
+function exportBusinessAuditReport(){
+  const start=document.getElementById('auditStartDate')?.value||'',end=document.getElementById('auditEndDate')?.value||'';
+  if(!businessAuditReport.length){alert('Gere o relatório de auditoria antes de exportar.');return}
+  downloadCsv('Seabra_Auditoria_'+(start||'inicio')+'_a_'+(end||'fim')+'.csv',['Pedido','Ação','Responsável','Motivo','Data/hora'],businessAuditReport.map(x=>[x.order_key,x.archive_action,x.archive_responsible_name,x.archive_reason,x.archived_at_utc]));
 }
 async function loadOrderTrackingSettings(){
   const enabled=document.getElementById('orderTrackingEnabled'),base=document.getElementById('orderTrackingBaseMinutes'),perOrder=document.getElementById('orderTrackingMinutesPerOrder'),status=document.getElementById('orderTrackingSettingsStatus');
@@ -6545,7 +6660,7 @@ function reportItemsLabel(o){return (o.items||[]).map(item=>`${item.quantity||1}
 function reportPaymentRows(o){const list=Array.isArray(o.payment_allocations)?o.payment_allocations:[];if(list.length)return list.map((p,i)=>[g(o),o.created_at_utc||'',p.payment_method||'',(Number(p.amount_cents||0)/100).toFixed(2),p.paid_at_utc||p.settled_at_utc||'',p.billing_settlement?'Faturamento':'Recebido',o.billing_company_name||'',o.billing_employee_name||'',o.payment_status||'']);return [[g(o),o.created_at_utc||'',o.payment_method||'',(cash123SalesCents(o)/100).toFixed(2),o.paid_at_utc||'',o.payment_status==='faturamento'?'Faturamento':'Recebido',o.billing_company_name||'',o.billing_employee_name||'',o.payment_status||'']]}
 function abcReportRows(metric){const d=managementAnalyticsData||{},items=Object.entries(d.by_product||{}).map(([name,v])=>({name,revenue:Number(v.revenue||0),profit:Number(v.revenue||0)-Number(v.cost||0)})).sort((a,b)=>b[metric]-a[metric]),total=items.reduce((s,x)=>s+Math.max(0,x[metric]),0);let acc=0;return items.map(x=>{const value=Number(x[metric]||0),positive=Math.max(0,value),share=total?positive/total*100:0;acc+=positive;const cumulative=total?acc/total*100:0;return [x.name,(value/100).toFixed(2),share.toFixed(1)+'%',cumulative.toFixed(1)+'%',cumulative<=80?'A':cumulative<=95?'B':'C']})}
 function exportExcel(){const type=document.getElementById('reportExportType')?.value||'daily',period=startDate.value+'_a_'+endDate.value;if(type==='daily'){const rows=dailyViewOrders||[],shift=dailyShiftLabel(dailyShiftView);return downloadCsv('Seabra_Relatorio_'+shift.replace(/\s+/g,'_')+'_'+period+'.csv',['Data','Pedido','Turno','Origem','Cliente','Valor vendido','CMV da cortesia','CMV dos espetinhos vendidos','Clima','Temperatura'],rows.map(o=>[o.day,g(o),shift,o.origin_type,o.customer_name,(cash123SalesCents(o)/100).toFixed(2),(Number(o.complimentary_cost_cents||0)/100).toFixed(2),(skewerOrderCost(o)/100).toFixed(2),(o.weather||{}).condition||'',(o.weather||{}).temperature??'']))}const orders=reportOrders||[];if(type==='abc_revenue'||type==='abc_profit')return downloadCsv('Seabra_Curva_ABC_'+(type==='abc_profit'?'lucro':'faturamento')+'_'+period+'.csv',['Produto','Valor','Participação','Acumulado','Classe'],abcReportRows(type==='abc_profit'?'profit':'revenue'));if(type==='payments'){const rows=[];orders.forEach(o=>reportPaymentRows(o).forEach(r=>rows.push(r)));return downloadCsv('Seabra_Pagamentos_'+period+'.csv',['Pedido','Data do pedido','Forma de pagamento','Valor','Data do recebimento','Classificação','Empresa','Empregado','Status'],rows)}if(type==='billing'){const rows=orders.filter(o=>o.billing_status&&o.billing_status!=='nao_faturado').map(o=>{const totalCents=Number(o.total_cents||cash123SalesCents(o)),receivedCents=Number(o.billing_received_cents||0),balanceCents=o.billing_balance_cents==null?totalCents-receivedCents:Number(o.billing_balance_cents);return [g(o),o.day||o.created_at_utc||'',o.billing_company_name||'',o.billing_company_cnpj||'',o.billing_employee_name||'',(totalCents/100).toFixed(2),(receivedCents/100).toFixed(2),(balanceCents/100).toFixed(2),o.billing_status||'',reportItemsLabel(o)]});return downloadCsv('Seabra_Faturamento_Receber_'+period+'.csv',['Pedido','Data','Empresa','CNPJ','Empregado','Total','Recebido','Saldo','Status','Itens'],rows)}return downloadCsv('Seabra_Pedidos_Completos_'+period+'.csv',['Pedido','Data','Cliente','Telefone','Origem','Destino','Valor','Pagamento','Status','Itens','Observações','Dados completos'],orders.map(o=>[g(o),o.day||o.created_at_utc||'',o.customer_name||'',o.customer_phone||'',o.origin_type||'',o.destination_name||o.destination_details||'',(cash123SalesCents(o)/100).toFixed(2),o.payment_method||'',o.payment_status||'',reportItemsLabel(o),o.notes||'',JSON.stringify(o)]))}
-function refreshCurrent(){activeView==='gestao'?showMgmtPane(localStorage.getItem('seabraMgmtPane')||'daily'):loadOrders()}startDate.value=nowISO();endDate.value=nowISO();loadDailyShiftSettings();loadOrders();loadCashItems();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadFiscalSettings();loadProductCosts();costMonth.value=monthNow();loadOperatingCosts();renderHolidayAlerts();renderCounterCart();initMarket();loadTechnicalRecipes();peopleShift=localStorage.getItem('seabraPeopleShift')||'Almoço';calcRestaurantSimulator();setTimeout(()=>{setPeopleShift(peopleShift);show(localStorage.getItem('seabraActiveView')||'todos')},0);setInterval(()=>{if(activeView==='cozinha')renderKitchen()},30000);setInterval(()=>{if(activeView==='gestao'&&localStorage.getItem('seabraMgmtPane')==='business'){if(startDate)startDate.value='2026-10-01';if(endDate)endDate.value=nowISO();loadReports()}},60000);setInterval(checkKitchenAlarms,30000);
+function refreshCurrent(){activeView==='gestao'?showMgmtPane(localStorage.getItem('seabraMgmtPane')||'daily'):loadOrders()}startDate.value=nowISO();endDate.value=nowISO();initSeabraDesignSystem();loadDailyShiftSettings();loadOrders();loadCashItems();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadFiscalSettings();loadProductCosts();costMonth.value=monthNow();loadOperatingCosts();renderHolidayAlerts();renderCounterCart();initMarket();loadTechnicalRecipes();peopleShift=localStorage.getItem('seabraPeopleShift')||'Almoço';calcRestaurantSimulator();setTimeout(()=>{setPeopleShift(peopleShift);show(localStorage.getItem('seabraActiveView')||'todos')},0);setInterval(()=>{if(activeView==='cozinha')renderKitchen()},30000);setInterval(()=>{if(activeView==='gestao'&&localStorage.getItem('seabraMgmtPane')==='business'){if(startDate)startDate.value='2026-10-01';if(endDate)endDate.value=nowISO();loadReports()}},60000);setInterval(checkKitchenAlarms,30000);
 setInterval(loadOrders,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOrders()});
 </script><script data-seabra-module="f111-calendar-panel">
 (function (scope) {
@@ -9683,7 +9798,65 @@ function mountBusinessCapacity(root, shared) {
     }
   });
 })();
+</script>
+<script data-seabra-module="billing-admin-f52">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const money=c=>Number(c||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const cents=value=>{let raw=String(value??'').trim().replace(/R\$\s?/g,'');if(raw.includes(','))raw=raw.replace(/\./g,'').replace(',','.');const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.round(n*100)):0};
+  const today=()=>typeof nowISO==='function'?nowISO():new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia'}).format(new Date());
+  let companies=[];
+  let reportRows=[];
 
+  function status(id,message,error=false){const node=$(id);if(!node)return;node.textContent=message||'';node.classList.toggle('error',!!error)}
+  function lineItems(value){return String(value||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{const parts=line.split('|').map(x=>x.trim());return {name:parts[0],price_cents:cents(parts[1]),exclusive:/^(sim|s|yes|y|exclusivo)$/i.test(parts[2]||'')};}).filter(x=>x.name&&x.price_cents>0)}
+  function names(value){return String(value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+  function setVisibility(){if($('billingDiscountFields'))$('billingDiscountFields').hidden=!$('billingDiscountEnabled')?.checked;if($('billingFixedFields'))$('billingFixedFields').hidden=$('billingPricingMode')?.value==='none'}
+  function fillCompanySelect(id,allLabel){const select=$(id);if(!select)return;const current=select.value;select.innerHTML=(allLabel?`<option value="">${allLabel}</option>`:'')+companies.map(c=>`<option value="${esc(c.company_key)}">${esc(c.name)} — ${esc(c.code)}</option>`).join('');if([...select.options].some(o=>o.value===current))select.value=current}
+  function employeeOptions(companyKey,allLabel){const list=companies.find(c=>c.company_key===companyKey)?.employees||[];return (allLabel?`<option value="">${allLabel}</option>`:'')+list.filter(e=>Number(e.active)!==0).map(e=>`<option value="${esc(e.employee_key)}">${esc(e.name)} — ${esc(e.code)}</option>`).join('')}
+  function syncPaymentFields(){
+    fillCompanySelect('billingCompanySelect','Selecione a empresa...');
+    const company=$('billingCompanySelect'),employee=$('billingEmployeeSelect');
+    if(company&&!company.dataset.billingBound){company.dataset.billingBound='1';company.addEventListener('change',()=>{if(employee){employee.disabled=!company.value;employee.innerHTML=employeeOptions(company.value,'Selecione o empregado...')}})}
+    if(company&&employee){employee.disabled=!company.value;employee.innerHTML=employeeOptions(company.value,'Selecione o empregado...')}
+  }
+  function renderCompanies(){
+    fillCompanySelect('billingEmployeeCompany','Selecione a empresa...');
+    fillCompanySelect('billingReportCompany','Todas');
+    const box=$('billingCompaniesList');
+    if(!box)return;
+    if(!companies.length){box.innerHTML='<p class="muted">Nenhuma empresa cadastrada.</p>';return}
+    box.innerHTML=companies.map(company=>{
+      const employees=(company.employees||[]).filter(e=>Number(e.active)!==0);
+      const menu=company.company_menu_enabled?`<div class="muted">Cardápio empresarial: <a href="${esc(company.company_menu_url)}" target="_blank" rel="noopener">Abrir cardápio / QR Code</a></div>`:'';
+      return `<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(company.name)}</b><div class="muted">CNPJ: ${esc(company.cnpj||'')} • Código: ${esc(company.code||'')} • Responsável: ${esc(company.responsible||'')}</div><div class="muted">Desconto: ${Number(company.discount_enabled)?esc(company.discount_percent)+'% ('+(company.discount_scope==='all'?'todos os itens':'itens selecionados')+')':'não configurado'} • Preço: ${company.pricing_mode==='unit'?'unitário por produto':company.pricing_mode==='meal'?'valor fixo por refeição':'normal'}</div>${menu}</div><div class="actions"><button class="btn secondary" type="button" data-billing-edit="${esc(company.company_key)}">Editar</button><button class="btn secondary" type="button" data-billing-delete="${esc(company.company_key)}">Excluir</button></div></div><div class="muted" style="margin-top:8px"><b>Empregados:</b> ${employees.length?employees.map(e=>`${esc(e.name)} (${esc(e.code)}) <button class="btn secondary" type="button" data-billing-employee-company="${esc(company.company_key)}" data-billing-employee="${esc(e.employee_key)}">Excluir</button>`).join(' • '):'nenhum cadastrado'}</div></div>`;
+    }).join('');
+    box.querySelectorAll('[data-billing-edit]').forEach(button=>button.addEventListener('click',()=>editCompany(button.dataset.billingEdit)));
+    box.querySelectorAll('[data-billing-delete]').forEach(button=>button.addEventListener('click',()=>deleteCompany(button.dataset.billingDelete)));
+    box.querySelectorAll('[data-billing-employee]').forEach(button=>button.addEventListener('click',()=>deleteEmployee(button.dataset.billingEmployeeCompany,button.dataset.billingEmployee)));
+  }
+  async function loadCompanies(){
+    try{const data=await api('/billing-companies');companies=Array.isArray(data.companies)?data.companies:[];renderCompanies();syncPaymentFields();syncReportEmployees();}
+    catch(error){companies=[];renderCompanies();status('billingCompanyStatus',error.message||'Não foi possível carregar as empresas.',true)}
+  }
+  function syncReportEmployees(){
+    const select=$('billingReportEmployee');if(!select)return;const current=select.value;const companyKey=$('billingReportCompany')?.value||'';const employees=companyKey?(companies.find(c=>c.company_key===companyKey)?.employees||[]):companies.flatMap(c=>c.employees||[]);select.innerHTML='<option value="">Todos</option>'+employees.filter(e=>Number(e.active)!==0).map(e=>`<option value="${esc(e.employee_key)}">${esc(e.name)} — ${esc(e.code)}</option>`).join('');if([...select.options].some(o=>o.value===current))select.value=current}
+  function clearCompany(){const form=$('billingCompanyForm');form?.reset();if($('billingCompanyKey'))$('billingCompanyKey').value='';setVisibility();status('billingCompanyStatus','')}
+  function editCompany(key){const company=companies.find(c=>c.company_key===key);if(!company)return;for(const [id,value] of [['billingCompanyKey',company.company_key],['billingCompanyName',company.name],['billingCompanyCnpj',company.cnpj],['billingCompanyPhone',company.phone],['billingCompanyResponsible',company.responsible],['billingCompanyCode',company.code],['billingDiscountPercent',company.discount_percent||0],['billingDiscountItems',(company.discount_items||[]).join('\n')],['billingFixedMeal',Number(company.fixed_meal_cents||0)/100],['billingFixedItems',(company.fixed_items||[]).map(item=>`${item.name} | ${(Number(item.price_cents||0)/100).toFixed(2).replace('.',',')} | ${item.exclusive?'sim':'não'}`).join('\n')]])if($(id))$(id).value=value??'';if($('billingDiscountEnabled'))$('billingDiscountEnabled').checked=Number(company.discount_enabled)===1;if($('billingDiscountScope'))$('billingDiscountScope').value=company.discount_scope||'all';if($('billingPricingMode'))$('billingPricingMode').value=company.pricing_mode||'none';if($('billingCompanyMenuEnabled'))$('billingCompanyMenuEnabled').checked=Number(company.company_menu_enabled)===1;setVisibility();$('billingCompanyForm')?.scrollIntoView({behavior:'smooth',block:'start'})}
+  async function saveCompany(event){event?.preventDefault();const body={company_key:$('billingCompanyKey')?.value||'',name:$('billingCompanyName')?.value||'',cnpj:$('billingCompanyCnpj')?.value||'',phone:$('billingCompanyPhone')?.value||'',responsible:$('billingCompanyResponsible')?.value||'',code:$('billingCompanyCode')?.value||'',discount_enabled:$('billingDiscountEnabled')?.checked===true,discount_percent:Number($('billingDiscountPercent')?.value||0),discount_scope:$('billingDiscountScope')?.value||'none',discount_items:names($('billingDiscountItems')?.value),pricing_mode:$('billingPricingMode')?.value||'none',fixed_meal_cents:cents($('billingFixedMeal')?.value),fixed_items:lineItems($('billingFixedItems')?.value),company_menu_enabled:$('billingCompanyMenuEnabled')?.checked===true};try{await api('/billing-companies',{method:'POST',body:JSON.stringify(body)});clearCompany();status('billingCompanyStatus','Empresa salva com sucesso.');await loadCompanies()}catch(error){status('billingCompanyStatus',error.message||'Não foi possível salvar a empresa.',true)}return false}
+  async function deleteCompany(key){if(!confirm('Excluir esta empresa e arquivar seus dados para consulta?'))return;try{await api('/billing-companies/'+encodeURIComponent(key),{method:'DELETE'});status('billingCompanyStatus','Empresa excluída e arquivada.');await loadCompanies()}catch(error){status('billingCompanyStatus',error.message||'Não foi possível excluir a empresa.',true)}}
+  async function saveEmployee(){const companyKey=$('billingEmployeeCompany')?.value||'';const body={name:$('billingEmployeeName')?.value||'',code:$('billingEmployeeCode')?.value||''};if(!companyKey)return status('billingEmployeeStatus','Selecione a empresa.',true);try{await api('/billing-companies/'+encodeURIComponent(companyKey)+'/employees',{method:'POST',body:JSON.stringify(body)});$('billingEmployeeName').value='';$('billingEmployeeCode').value='';status('billingEmployeeStatus','Empregado salvo com sucesso.');await loadCompanies()}catch(error){status('billingEmployeeStatus',error.message||'Não foi possível salvar o empregado.',true)}}
+  async function deleteEmployee(companyKey,employeeKey){if(!confirm('Excluir este empregado e arquivar seus dados para consulta?'))return;try{await api('/billing-companies/'+encodeURIComponent(companyKey)+'/employees/'+encodeURIComponent(employeeKey),{method:'DELETE'});status('billingEmployeeStatus','Empregado excluído e arquivado.');await loadCompanies()}catch(error){status('billingEmployeeStatus',error.message||'Não foi possível excluir o empregado.',true)}}
+  async function loadReport(){const params=new URLSearchParams({status:$('billingReportStatus')?.value||'pendentes'});for(const [id,key] of [['billingReportCompany','company_key'],['billingReportCnpj','cnpj'],['billingReportEmployee','employee_key'],['billingReportStart','start'],['billingReportEnd','end']]){const value=$(id)?.value||'';if(value)params.set(key,value)}try{const data=await api('/billing-report?'+params.toString());reportRows=Array.isArray(data.rows)?data.rows:[];const summary=$('billingReportSummary');if(summary)summary.innerHTML=`<div><span>Registros</span><b>${reportRows.length}</b></div><div><span>Total</span><b>${money(data.total_cents/100)}</b></div><div><span>Recebido</span><b>${money(data.received_cents/100)}</b></div><div><span>Saldo</span><b>${money(data.balance_cents/100)}</b></div>`;const body=$('billingReportRows');if(body)body.innerHTML=reportRows.length?reportRows.map(row=>`<tr><td><input type="checkbox" data-billing-order="${esc(row.order_key)}"></td><td>#${String(row.general_number||0).padStart(3,'0')}</td><td>${esc(row.day||'')}<br><small>${esc(row.created_at_local||'')}</small></td><td>${esc(row.company_name||'')}<br><small>${esc(row.company_cnpj||'')}</small></td><td>${esc(row.employee_name||'')}<br><small>${esc(row.employee_code||'')}</small></td><td>${money(row.total_cents/100)}</td><td>${money(row.received_cents/100)}</td><td>${money(row.balance_cents/100)}</td><td>${esc(row.status||'')}</td></tr>`).join(''):'<tr><td colspan="9">Nenhum faturamento encontrado.</td></tr>';status('billingSettleStatus','Relatório atualizado.')}catch(error){status('billingSettleStatus',error.message||'Não foi possível consultar os faturamentos.',true)}}
+  function exportReport(){if(!reportRows.length)return status('billingSettleStatus','Atualize o relatório antes de exportar.',true);downloadCsv('Seabra_Faturamento_Empresarial.csv',['Pedido','Data','Empresa','CNPJ','Empregado','Total','Recebido','Saldo','Status'],reportRows.map(row=>[row.general_number,row.day,row.company_name,row.company_cnpj,row.employee_name,(row.total_cents/100).toFixed(2),(row.received_cents/100).toFixed(2),(row.balance_cents/100).toFixed(2),row.status]))}
+  async function settleSelected(){const keys=[...document.querySelectorAll('[data-billing-order]:checked')].map(node=>node.dataset.billingOrder);if(!keys.length)return status('billingSettleStatus','Selecione ao menos um faturamento.',true);const amountValue=$('billingSettleAmount')?.value||'';if(amountValue&&keys.length!==1)return status('billingSettleStatus','Para quitação parcial, selecione somente um faturamento.',true);const body={order_keys:keys,payment_method:$('billingSettleMethod')?.value||'Dinheiro',payment_date:$('billingSettleDate')?.value||today(),responsible_name:$('billingSettleResponsible')?.value||'Caixa',note:$('billingSettleNote')?.value||'',fiscal_requested:$('billingSettleFiscal')?.checked===true};if(amountValue)body.amount_cents=cents(amountValue);try{const data=await api('/billing-settle',{method:'POST',body:JSON.stringify(body)});status('billingSettleStatus',`Quitação registrada: ${data.settled_count||0} faturamento(s).`);if($('billingSettleAmount'))$('billingSettleAmount').value='';await loadReport()}catch(error){status('billingSettleStatus',error.message||'Não foi possível registrar a quitação.',true)}}
+  $('billingDiscountEnabled')?.addEventListener('change',setVisibility);$('billingPricingMode')?.addEventListener('change',setVisibility);$('billingReportCompany')?.addEventListener('change',syncReportEmployees);$('billingSelectAll')?.addEventListener('change',event=>document.querySelectorAll('[data-billing-order]').forEach(box=>box.checked=event.target.checked));
+  window.SeabraBillingAdmin={loadCompanies,saveCompany,clearCompany,saveEmployee,loadReport,exportReport,settleSelected};
+  window.SeabraBilling={loadCompanies,syncPaymentFields};
+  if($('billingSettleDate'))$('billingSettleDate').value=today();setVisibility();loadCompanies();
+})();
 </script></body></html>
 
 
