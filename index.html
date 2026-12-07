@@ -2218,6 +2218,8 @@ async function submitScheduledPix(dest, allowDuplicate=false) {
     writeScheduledPixSession(seabraScheduledRequestKey,null);
     const originalLines = new Set(lines);
     cart = cart.filter(line=>!originalLines.has(line));
+    seabraWaterOfferState='pending';
+    seabraWaterCheckoutContext=null;
     update();
     showScheduledPixPayment();
   } catch (error) {
@@ -2458,6 +2460,8 @@ function showOrderConfirmation(order,dest,pay,whatsText,extraMessage=''){
   pendingWhatsText=whatsText||'';
   cart=[];
   deliveryQuote=null;
+  seabraWaterOfferState='pending';
+  seabraWaterCheckoutContext=null;
   update();
   const meta=orderMeta(dest.type);
   sheet.innerHTML=`
@@ -2760,57 +2764,47 @@ async function refreshPaymentMethods(){
 }
 
 let seabraWaterOfferState='pending';
+let seabraWaterCheckoutContext=null;
 function hasWaterInCart(){return cart.some(line=>/Água\s+(?:sem gás\s+)?500\s*ml|Água\s*1,5\s*L/i.test(String(line.name||'')))}
 function addWaterFromOffer(name){
   const item=Object.values(data).flat().find(line=>line[0]===name);
-  if(!item)return;
+  if(!item){alert('A opção de água não está disponível no cardápio.');return false;}
   const price=Number(item[1]||0);
   cart.push({name:item[0],price,unitPrice:price,quantity:1,choices:[],obs:'',consult:false,img:firstImg(item[3]),kitchenItem:SeabraCheckout.kitchenItem(item,data),beverage:true});
   seabraWaterOfferState='added';
   update();
+  return true;
 }
-function continueWithoutWater(){
-  seabraWaterOfferState='skipped';
+function continueAfterWaterOffer(choice){
+  if(choice){
+    if(!addWaterFromOffer(choice))return;
+  }else seabraWaterOfferState='skipped';
+  const context=seabraWaterCheckoutContext;
+  seabraWaterCheckoutContext=null;
   closeM();
-  void checkout();
+  if(context)void continueCheckoutAfterWaterOffer(context);
+  else void checkout();
 }
-function showWaterOffer(){
+function continueWithoutWater(){continueAfterWaterOffer(null)}
+function showWaterOffer(context){
   if(hasWaterInCart()){seabraWaterOfferState='added';return false;}
   if(seabraWaterOfferState!=='pending')return false;
+  seabraWaterCheckoutContext=context||null;
   sheet.innerHTML=`<button class="close" onclick="closeM()">Fechar</button>
     <h2>Que tal adicionar uma água?</h2>
     <p>Antes de concluir, aproveite para incluir uma bebida no pedido.</p>
     <div style="display:grid;gap:10px;margin:16px 0">
-      <button type="button" onclick="addWaterFromOffer('Água sem gás 500 ml');closeM();void checkout()" style="text-align:left">Água mineral 500 ml — <b>R$ 4,00</b></button>
-      <button type="button" onclick="addWaterFromOffer('Água 1,5 L');closeM();void checkout()" style="text-align:left;background:#198754;border-color:#198754"><b>Melhor custo-benefício:</b> água mineral 1,5 litro — <b>R$ 8,00</b></button>
+      <button type="button" onclick="continueAfterWaterOffer('Água sem gás 500 ml')" style="text-align:left">Água mineral 500 ml — <b>R$ 4,00</b></button>
+      <button type="button" onclick="continueAfterWaterOffer('Água 1,5 L')" style="text-align:left;background:#198754;border-color:#198754"><b>Melhor custo-benefício:</b> água mineral 1,5 litro — <b>R$ 8,00</b></button>
     </div>
     <button type="button" onclick="continueWithoutWater()">Continuar sem adicionar</button>`;
   modal.style.display='flex';
   return true;
 }
 
-async function checkout(){
-  if (seabraScheduledSubmitBusy || !await SeabraPublicCalendar.ensureOpen()) return;
-  const selectedType=document.getElementById('orderType')?.value||'';
-  const selectedPay=document.querySelector('input[name="pay"]:checked')?.value||'';
-  if(selectedType==='Entrega'){
-    alert('Entrega fora do restaurante está temporariamente indisponível.');
-    return;
-  }
-  if(selectedPay==='Cartão PagBank'){
-    alert('Pagamento por cartão via PagBank está temporariamente indisponível.');
-    return;
-  }
-
-  if (!seabraScheduledRequested()) await verifySeabraWhatsAppPixMode();
-  const fiscalReq=getFiscalRequest();if(fiscalReq===null)return;
-  let p=document.querySelector('input[name=pay]:checked')?.value||'Pagamento na entrega';
-  let dest=getOrderDestination();
-  if(!dest) return;
-  dest.fiscal=fiscalReq;
-  if(showWaterOffer()) return;
+async function continueCheckoutAfterWaterOffer({dest,p}){
   const scheduled=SeabraScheduledCheckout.selection(dest.type);
-  if(scheduled===false) return;
+  if(scheduled===false)return;
   if(scheduled){dest.scheduled_for=scheduled;await submitScheduledPix(dest);return;}
 
   if((p==='Pix direto'||p==='Cartão PagBank')&&cart.some(x=>x.consult)){
@@ -2843,9 +2837,32 @@ async function checkout(){
 
   if(dest.type==='Entrega'&&!dest.freight){
     const ok=confirm('O frete ainda não foi calculado. Deseja enviar o pedido mesmo assim para o restaurante confirmar o valor da entrega pelo WhatsApp?');
-    if(!ok) return;
+    if(!ok)return;
   }
   await sendWhats(p,dest);
+}
+
+async function checkout(){
+  if (seabraScheduledSubmitBusy || !await SeabraPublicCalendar.ensureOpen()) return;
+  const selectedType=document.getElementById('orderType')?.value||'';
+  const selectedPay=document.querySelector('input[name="pay"]:checked')?.value||'';
+  if(selectedType==='Entrega'){
+    alert('Entrega fora do restaurante está temporariamente indisponível.');
+    return;
+  }
+  if(selectedPay==='Cartão PagBank'){
+    alert('Pagamento por cartão via PagBank está temporariamente indisponível.');
+    return;
+  }
+
+  if (!seabraScheduledRequested()) await verifySeabraWhatsAppPixMode();
+  const fiscalReq=getFiscalRequest();if(fiscalReq===null)return;
+  let p=document.querySelector('input[name=pay]:checked')?.value||'Pagamento na entrega';
+  let dest=getOrderDestination();
+  if(!dest) return;
+  dest.fiscal=fiscalReq;
+  if(showWaterOffer({dest,p}))return;
+  await continueCheckoutAfterWaterOffer({dest,p});
 }
 
 
@@ -2924,6 +2941,7 @@ Promise.resolve().then(async()=>{
 // Atualização 05/11/2026: cotação de frete Uber Direct via /api/uber-quote, com total no pedido e fallback “frete a confirmar”.
 // Atualização 08/11/2026: Pix direto com QR Code e Copia e Cola gerados para o valor total do pedido.
 // Atualização 08/11/2026: opção Cartão pelo PagBank preparada para o Worker pagbanktoken, mantendo o token somente no Cloudflare.
+// Atualização GAMA F56 — 07/12/2026: oferta de água preserva o destino, a forma de pagamento e os dados fiscais; o fluxo continua após adicionar ou recusar a água.
 // Atualização 12/11/2026: campos Mesa/Para levar, clima, prato do dia, sopa, cerveja, campeão de vendas, observações e fotos para cozinha.
 // Atualização 11/11/2026: fotos de Chapada Diamantina e Completão reorganizadas conforme aprovação; nomes, descrições e preços preservados.
 // Atualização 10/11/2026: ponto por clique na Alcatra Acebolada, Cuscuz Completão e Extra Ovo; águas com imagens distintas; refrigerante com marca + Normal/Zero; shake no carrinho com disponibilidade/valor a confirmar.
