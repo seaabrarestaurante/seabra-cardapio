@@ -1255,6 +1255,7 @@ function skewerPhoto(id) {
       if (!variant) return;
       const quantity = readMenuItemQuantity();
       const observation = form.querySelector('#skewerObservation').value.trim();
+      startNewOrderWaterCycle();
       cart.push({name: `Espetinho ${variant.name} · ${label}`, quantity, price: variant.price * quantity / 100,
         unitPrice: variant.price / 100, choices: variant.sides, obs: observation, kitchenItem: true, beverage: false,
         skewer: {mode:variant.mode, flavor:id, sides:variant.sides}});
@@ -1549,6 +1550,7 @@ function add(action='more'){
       finishMenuItemAdd(action);return
     }
   }
+  startNewOrderWaterCycle();
   cart.push({name:x[0],price:linePrice,unitPrice,quantity,choices,obs,consult,img:firstImg(x[3]),kitchenItem:SeabraCheckout.kitchenItem(x,data),beverage:SeabraCheckout.beverageItem(x,data)});
   finishMenuItemAdd(action);
 }
@@ -2765,6 +2767,12 @@ async function refreshPaymentMethods(){
 
 let seabraWaterOfferState='pending';
 let seabraWaterCheckoutContext=null;
+function startNewOrderWaterCycle(){
+  if(cart.length===0){
+    seabraWaterOfferState='pending';
+    seabraWaterCheckoutContext=null;
+  }
+}
 function hasWaterInCart(){return cart.some(line=>/Água\s+(?:sem gás\s+)?500\s*ml|Água\s*1,5\s*L/i.test(String(line.name||'')))}
 function addWaterFromOffer(name){
   const item=Object.values(data).flat().find(line=>line[0]===name);
@@ -2942,6 +2950,7 @@ Promise.resolve().then(async()=>{
 // Atualização 08/11/2026: Pix direto com QR Code e Copia e Cola gerados para o valor total do pedido.
 // Atualização 08/11/2026: opção Cartão pelo PagBank preparada para o Worker pagbanktoken, mantendo o token somente no Cloudflare.
 // Atualização GAMA F56 — 07/12/2026: oferta de água preserva o destino, a forma de pagamento e os dados fiscais; o fluxo continua após adicionar ou recusar a água.
+// Atualização GAMA F57 — 07/12/2026: a oferta de água é reiniciada ao iniciar cada novo carrinho/pedido.
 // Atualização 12/11/2026: campos Mesa/Para levar, clima, prato do dia, sopa, cerveja, campeão de vendas, observações e fotos para cozinha.
 // Atualização 11/11/2026: fotos de Chapada Diamantina e Completão reorganizadas conforme aprovação; nomes, descrições e preços preservados.
 // Atualização 10/11/2026: ponto por clique na Alcatra Acebolada, Cuscuz Completão e Extra Ovo; águas com imagens distintas; refrigerante com marca + Normal/Zero; shake no carrinho com disponibilidade/valor a confirmar.
