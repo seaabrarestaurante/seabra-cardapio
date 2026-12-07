@@ -1567,6 +1567,7 @@ function update(){
   }
 }
 function openCart(){
+  const draft=restoreScheduledCheckoutDraft();
   if (!cart.length && seabraScheduledTicket) {showScheduledPixPayment();return;}
   sheet.removeAttribute('data-scheduled-pix-screen');
   let subtotal=cart.reduce((s,x)=>s+x.price,0);
@@ -1624,11 +1625,12 @@ function openCart(){
     `:''}`;
   modal.style.display='flex';
   const originField=document.getElementById('orderType');
-  if(originField)originField.value=checkoutDestinationType;
+  if(originField)originField.value=draft?.orderType||checkoutDestinationType;
   renderOrderFields();
   update();
   renderFiscalRequestArea();
   setupPaymentChoices();
+  if(draft)applyScheduledCheckoutDraft(draft);
   void refreshPaymentMethods();
 }
 
@@ -2106,6 +2108,94 @@ function writeScheduledPixSession(name, value) {
   } catch {}
 }
 
+const seabraScheduledDraftKey = 'seabra-f121-schedule-draft';
+function readScheduledCheckoutDraft() {
+  return readScheduledPixSession(seabraScheduledDraftKey);
+}
+
+function captureScheduledCheckoutDraft() {
+  const fields = {};
+  sheet.querySelectorAll('input[id],select[id],textarea[id]').forEach(element => {
+    fields[element.id] = {
+      value: element.value,
+      checked: element.type === 'checkbox' || element.type === 'radio' ? element.checked : undefined,
+      type: element.type,
+    };
+  });
+  return {
+    version: 1,
+    cart: JSON.parse(JSON.stringify(cart)),
+    fields,
+    orderType: document.getElementById('orderType')?.value || checkoutDestinationType,
+    checkoutDestinationType,
+    deliveryQuote,
+    waterOfferState: seabraWaterOfferState,
+    savedAt: Date.now(),
+  };
+}
+
+function saveScheduledCheckoutDraft() {
+  const draft = captureScheduledCheckoutDraft();
+  writeScheduledPixSession(seabraScheduledDraftKey, draft);
+  return draft;
+}
+
+function restoreScheduledCheckoutDraft(draft = readScheduledCheckoutDraft()) {
+  if (!draft || !Array.isArray(draft.cart) || !draft.cart.length) return null;
+  cart = draft.cart;
+  deliveryQuote = draft.deliveryQuote || null;
+  checkoutDestinationType = draft.orderType || draft.checkoutDestinationType || checkoutDestinationType;
+  seabraWaterOfferState = draft.waterOfferState || 'pending';
+  return draft;
+}
+
+function applyScheduledCheckoutDraft(draft) {
+  const fields = draft?.fields || {};
+  const setValue = (id, value) => {
+    const element = document.getElementById(id);
+    if (element && value !== undefined && element.type !== 'checkbox' && element.type !== 'radio') element.value = value;
+  };
+  Object.entries(fields).forEach(([id, state]) => setValue(id, state?.value));
+
+  const phoneIds = ['customerPhone','roomPhone','takePhone','deliveryPhone'];
+  phoneIds.forEach(id => document.getElementById(id)?.dispatchEvent(new Event('input', {bubbles:true})));
+
+  const fiscal = document.getElementById('wantFiscal');
+  if (fiscal && fields.wantFiscal?.checked) {
+    fiscal.checked = true;
+    toggleFiscalFields();
+    Object.entries(fields).forEach(([id, state]) => setValue(id, state?.value));
+  }
+
+  Object.entries(fields).forEach(([id, state]) => {
+    const element = document.getElementById(id);
+    if (element && (element.type === 'checkbox' || element.type === 'radio') && state?.checked !== undefined) {
+      element.checked = state.checked;
+    }
+  });
+
+  const mode = document.getElementById('seabraScheduleMode');
+  if (mode && fields.seabraScheduleMode?.value) {
+    mode.value = fields.seabraScheduleMode.value;
+    SeabraScheduledCheckout.render();
+  }
+  const day = document.getElementById('seabraScheduleDay');
+  const savedTime = fields.seabraScheduleTime?.value || '';
+  if (day && fields.seabraScheduleDay?.value) {
+    day.value = fields.seabraScheduleDay.value;
+    day.dataset.iso = fields.seabraScheduleDay.value;
+    if (mode?.value === 'later') {
+      void SeabraScheduledCheckout.loadSlots().then(() => {
+        const time = document.getElementById('seabraScheduleTime');
+        if (time && savedTime && Array.from(time.options).some(option => option.value === savedTime)) time.value = savedTime;
+      });
+    }
+  }
+  deliveryQuote = draft.deliveryQuote || null;
+  update();
+  SeabraPublicCalendar.syncControls();
+}
+
 async function scheduledPixRequestId(payload) {
   const {weather, duplicate_confirmation, ...stable} = payload;
   const bytes = new TextEncoder().encode(JSON.stringify(stable));
@@ -2131,6 +2221,19 @@ function openScheduledWhatsApp() {
   window.open(seabraOrderWhatsAppUrl(message), '_blank', 'noopener,noreferrer');
 }
 
+function returnToScheduledCheckout() {
+  const draft=readScheduledCheckoutDraft();
+  if(draft){
+    draft.waterOfferState='pending';
+    writeScheduledPixSession(seabraScheduledDraftKey,draft);
+    seabraWaterOfferState='pending';
+  }
+  seabraScheduledTicket=null;
+  writeScheduledPixSession(seabraScheduledTicketKey,null);
+  closeM();
+  openCart();
+}
+
 function showScheduledPixPayment() {
   const ticket = seabraScheduledTicket;
   if (!ticket) return;
@@ -2138,7 +2241,7 @@ function showScheduledPixPayment() {
   pixCurrentPayload = code || '';
   pixCurrentDest = null;
   sheet.innerHTML = `
-    <button class="close" onclick="closeM()">Fechar</button>
+    <button class="close" onclick="returnToScheduledCheckout()">Voltar e editar pedido</button>
     <h2>Pix do agendamento</h2>
     <p role="status"><strong>${status === 'pago' ? 'Agendamento com Pix confirmado' : 'Agendamento aguardando confirmação do Pix'}</strong></p>
     <div style="margin:12px 0;padding:14px;border:1px solid #6f4a33;border-radius:14px;background:#1d1511">
@@ -2218,10 +2321,14 @@ async function submitScheduledPix(dest, allowDuplicate=false) {
     writeScheduledPixSession(seabraScheduledTicketKey,seabraScheduledTicket);
     seabraScheduledRequest = null;
     writeScheduledPixSession(seabraScheduledRequestKey,null);
-    const originalLines = new Set(lines);
-    cart = cart.filter(line=>!originalLines.has(line));
-    seabraWaterOfferState='pending';
-    seabraWaterCheckoutContext=null;
+    const draft=readScheduledCheckoutDraft();
+    if(draft){
+      draft.cart=JSON.parse(JSON.stringify(cart));
+      draft.deliveryQuote=deliveryQuote;
+      draft.waterOfferState=seabraWaterOfferState;
+      draft.lastTicketNumber=String(number).padStart(3,'0');
+      writeScheduledPixSession(seabraScheduledDraftKey,draft);
+    }
     update();
     showScheduledPixPayment();
   } catch (error) {
@@ -2464,6 +2571,9 @@ function showOrderConfirmation(order,dest,pay,whatsText,extraMessage=''){
   deliveryQuote=null;
   seabraWaterOfferState='pending';
   seabraWaterCheckoutContext=null;
+  writeScheduledPixSession(seabraScheduledDraftKey,null);
+  seabraScheduledTicket=null;
+  writeScheduledPixSession(seabraScheduledTicketKey,null);
   update();
   const meta=orderMeta(dest.type);
   sheet.innerHTML=`
@@ -2771,6 +2881,9 @@ function startNewOrderWaterCycle(){
   if(cart.length===0){
     seabraWaterOfferState='pending';
     seabraWaterCheckoutContext=null;
+    writeScheduledPixSession(seabraScheduledDraftKey,null);
+    seabraScheduledTicket=null;
+    writeScheduledPixSession(seabraScheduledTicketKey,null);
   }
 }
 function hasWaterInCart(){return cart.some(line=>/Água\s+(?:sem gás\s+)?500\s*ml|Água\s*1,5\s*L/i.test(String(line.name||'')))}
@@ -2789,6 +2902,14 @@ function continueAfterWaterOffer(choice){
   }else seabraWaterOfferState='skipped';
   const context=seabraWaterCheckoutContext;
   seabraWaterCheckoutContext=null;
+  if(context?.scheduled){
+    const draft=readScheduledCheckoutDraft();
+    if(draft){
+      draft.waterOfferState=seabraWaterOfferState;
+      draft.cart=JSON.parse(JSON.stringify(cart));
+      writeScheduledPixSession(seabraScheduledDraftKey,draft);
+    }
+  }
   closeM();
   if(context)void continueCheckoutAfterWaterOffer(context);
   else void checkout();
@@ -2797,7 +2918,7 @@ function continueWithoutWater(){continueAfterWaterOffer(null)}
 function showWaterOffer(context){
   if(hasWaterInCart()){seabraWaterOfferState='added';return false;}
   if(seabraWaterOfferState!=='pending')return false;
-  seabraWaterCheckoutContext=context||null;
+  seabraWaterCheckoutContext=context?{...context,scheduled:seabraScheduledRequested()}:null;
   sheet.innerHTML=`<button class="close" onclick="closeM()">Fechar</button>
     <h2>Que tal adicionar uma água?</h2>
     <p>Antes de concluir, aproveite para incluir uma bebida no pedido.</p>
@@ -2869,6 +2990,7 @@ async function checkout(){
   let dest=getOrderDestination();
   if(!dest) return;
   dest.fiscal=fiscalReq;
+  if(seabraScheduledRequested())saveScheduledCheckoutDraft();
   if(showWaterOffer({dest,p}))return;
   await continueCheckoutAfterWaterOffer({dest,p});
 }
