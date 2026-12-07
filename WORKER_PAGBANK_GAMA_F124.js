@@ -4201,7 +4201,10 @@ async function prepareScheduledPix(body, headers) {
     return {response:scheduledPixInvalid('Confira os itens e os preços deste pedido antes de gerar o Pix.',headers)};
   }
   const subtotal=items.reduce((total,item)=>total+item.quantity*item.unit_amount,0);
-  const packaging=items.reduce((total,item)=>total+(isKitchenItem(item)?item.quantity*200:0),0);
+  // A embalagem só existe para retirada, quarto e entrega. Mesa e balcão não cobram embalagem.
+  const packaging=['Quarto','Retirada','Entrega'].includes(body.destination.type)
+    ? items.reduce((total,item)=>total+(isKitchenItem(item)?item.quantity*200:0),0)
+    : 0;
   const service=body.destination.type==='Quarto'?300:0;
   const total=subtotal+packaging+service;
   if (!Number.isSafeInteger(total) || total<1 || total>99999999999) {
