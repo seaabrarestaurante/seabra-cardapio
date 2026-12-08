@@ -1310,10 +1310,14 @@ function choiceButtons(name,values,onchange=''){
 }
 function toggleCompletaoPonto(){
   const prot=sheet.querySelector('input[name="prot"]:checked')?.value||'';
-  const box=document.getElementById('completaoPonto');
+  const box=sheet.querySelector('[data-completao-ponto]');
   if(!box) return;
   box.style.display=prot==='Carne'?'block':'none';
   if(prot!=='Carne') box.querySelectorAll('input[name="ponto"]').forEach(i=>i.checked=false);
+}
+function menuItemCanAdd(item){
+  const price=Number(item?.[1]||0);
+  return price>0 || item?.[4]==='shake' || item?.[4]==='suco';
 }
 const configurableMenuSides = {"Feijão tropeiro":"feijao_tropeiro_cents","Feijão de caldo":"feijao_caldo_cents"};
 let menuSideExtraPrices = {};
@@ -1473,8 +1477,8 @@ function openItem(x){
   }
   if(x[4]=='salada') opts='<b>Escolha sua proteína:</b>'+['Frango','Carne','Peixe'].map(a=>`<label><input type="radio" name="prot" value="${a}"> ${a}</label>`).join('');
   if(x[4]=='completao'){
-    opts='<b class="choice-title">Escolha a proteína:</b>'+choiceButtons('prot',['Carne','Frango'],'toggleCompletaoPonto()')+
-      '<div id="completaoPonto" style="display:none"><b class="choice-title">Como deseja a carne?</b>'+choiceButtons('ponto',['Bem passado','Ao ponto','Mal passado'])+'</div>';
+    opts='<b class="choice-title">Escolha a proteína:</b>'+choiceButtons('prot',['Carne','Frango'])+
+      '<div data-completao-ponto style="display:none"><b class="choice-title">Como deseja a carne?</b>'+choiceButtons('ponto',['Bem passado','Ao ponto','Mal passado'])+'</div>';
   }
   if(x[4]=='chapada') opts='<b>Escolha o recheio:</b><label><input type="radio" name="prot" value="Carne desfiada"> Carne desfiada</label><label><input type="radio" name="prot" value="Frango desfiado"> Frango desfiado</label>';
   if(x[4]=='ovo') opts='<b class="choice-title">Como deseja o ovo?</b>'+choiceButtons('ponto',['Bem passado','Ao ponto','Mal passado']);
@@ -1486,10 +1490,11 @@ function openItem(x){
   if(menuItemUsesQuantity(x)) opts+="<b class=\"choice-title\">Quantidade</b><div class=\"item-quantity-stepper\"><button type=\"button\" aria-label=\"Diminuir quantidade\" onclick=\"changeMenuItemQuantity(-1)\">−</button><input id=\"menuItemQuantity\" type=\"number\" min=\"1\" max=\"20\" step=\"1\" value=\"1\" inputmode=\"numeric\" aria-label=\"Quantidade\" onchange=\"readMenuItemQuantity()\"><button type=\"button\" aria-label=\"Aumentar quantidade\" onclick=\"changeMenuItemQuantity(1)\">+</button></div>";
   const paidExtras=menuPaidExtras(x);
   opts+=menuPaidExtrasMarkup(x,paidExtras);
-  const canAdd=!!x[1] || x[4]=='shake' || x[4]=='suco';
+  const canAdd=menuItemCanAdd(x);
   sheet.innerHTML=`<button class="close" onclick="closeM()">Fechar</button>${x[3]?`<div class="prodgallery${Array.isArray(x[3])&&x[3].length>1?' auto-rotate':''}">${(Array.isArray(x[3])?x[3]:[x[3]]).map(im=>`<img src="${im}" alt="${x[0]}">`).join('')}</div>`:''}<h2>${x[0]}</h2><p class="desc">${x[2]}</p><h3>${x[1]?BRL(x[1]):'Consultar disponibilidade'}</h3>${opts}<label>Observação<textarea id="obs" placeholder="Ex.: sem cebola"></textarea></label>${canAdd?'<div class="menu-item-actions"><button type="button" data-menu-action="more" onclick="add(\'more\')">Escolher mais pratos</button><button type="button" data-menu-action="checkout" onclick="add(\'checkout\')">Finalizar pedido</button></div>':''}`;
   modal.style.display='flex';renderFiscalRequestArea();
   window.current=x;
+  if(x[4]==='completao') sheet.querySelectorAll('input[name="prot"]').forEach(input=>input.addEventListener('change',toggleCompletaoPonto));
   bindMenuPaidExtras(x,paidExtras);
 }
 
@@ -1541,7 +1546,9 @@ function add(action='more'){
   if(x[4]=='suco'&&drinkSettings.juice_flavors.length&&!sabor){alert('Escolha o sabor do suco.');return}
 
   let choices=[...sheet.querySelectorAll('input:checked')].map(i=>
-    x[0]==='Frango ou Carne à Parmegiana'&&i.name==='prot' ? 'Proteína: '+i.value : i.name==='sabor' ? 'Sabor: '+i.value : i.name==='leite' ? 'Leite: '+i.value : i.value||'Batata frita');
+    ((x[0]==='Frango ou Carne à Parmegiana'||x[4]==='completao')&&i.name==='prot') ? 'Proteína: '+i.value :
+    (x[4]==='completao'&&i.name==='ponto') ? 'Ponto da carne: '+i.value :
+    i.name==='sabor' ? 'Sabor: '+i.value : i.name==='leite' ? 'Leite: '+i.value : i.value||'Batata frita');
   const selectedExtras=selectedMenuPaidExtras();
   if (!selectedExtras) { alert('Um dos extras selecionados ficou indisponível. Abra o item novamente.'); return; }
   choices.push(...selectedExtras.choices);
