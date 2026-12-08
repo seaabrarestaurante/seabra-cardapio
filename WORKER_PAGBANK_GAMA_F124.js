@@ -45,6 +45,25 @@ async function ensureOrdersSchema(e){
     INIT_STAGE="ready";
 }
 
+async function ensureReviewQueueSchema(e){
+    const db=e.ORDER_DB;
+    await db.prepare(`CREATE TABLE IF NOT EXISTS order_review_queue(
+      order_key TEXT PRIMARY KEY,
+      queue_name TEXT NOT NULL DEFAULT 'provisorio',
+      status TEXT NOT NULL DEFAULT 'pendente',
+      added_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      added_by TEXT NOT NULL DEFAULT '',
+      reviewed_at_utc TEXT,
+      reviewed_by TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT ''
+    )`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS order_review_queue_state(
+      queue_name TEXT PRIMARY KEY,
+      snapshot_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`).run();
+    await db.prepare("CREATE INDEX IF NOT EXISTS idx_order_review_queue_status ON order_review_queue(queue_name,status,added_at_utc)").run();
+}
+
 async function ensureQrSchema(e){
     const db=e.ORDER_DB;
     await db.prepare(`CREATE TABLE IF NOT EXISTS qr_accesses(
@@ -5140,6 +5159,30 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
    let saved=await I(e,b);if(ctx&&ctx.waitUntil)ctx.waitUntil(snapshotCosts(e,saved.k,Array.isArray(b.items)?b.items:[]));const whatsappStartRef=await createWhatsappOrderThread(e,saved.k);deferWhatsappOrder(ctx,e,saved.k,[],u.origin,payer);const savedOrder=await e.ORDER_DB.prepare("SELECT tracking_token FROM orders WHERE order_key=?").bind(saved.k).first();return J({ok:true,...identity,order_key:saved.k,tracking_token:savedOrder?.tracking_token||'',whatsapp_start_ref:whatsappStartRef,scheduled_for:admission.schedule||null},200,h)
   }
   if(u.pathname==="/orders"&&q.method==="POST"){const b=await q.json();if(b.scheduled_for!=null)return scheduledPixInvalid("Finalize pedidos agendados pelo Pix no cardápio.",h);await f128ValidateJuicePricing(e.ORDER_DB,b);await f124ResolveSkewerOrder(e.ORDER_DB,b);let r=await I(e,b);return J({ok:true,order_key:r.k},200,h)}
+ if(u.pathname==="/staff-review-queue"&&q.method==="GET"){
+   await ensureOrdersSchema(e);await ensureReviewQueueSchema(e);
+   const state=await e.ORDER_DB.prepare("SELECT snapshot_at_utc FROM order_review_queue_state WHERE queue_name='provisorio'").first();
+   const r=await e.ORDER_DB.prepare("SELECT q.status AS review_status,q.added_at_utc AS review_added_at_utc,q.added_by AS review_added_by,q.reviewed_at_utc AS review_reviewed_at_utc,q.reviewed_by AS review_reviewed_by,q.note AS review_note,o.* FROM order_review_queue q JOIN orders o ON o.order_key=q.order_key WHERE q.queue_name='provisorio' AND q.status='pendente' ORDER BY o.day,o.general_number").all();
+   return J({ok:true,snapshot_taken:Boolean(state),snapshot_at_utc:state?.snapshot_at_utc||null,orders:(r.results||[]).map(row)},200,h)
+ }
+ if(u.pathname==="/staff-review-queue/snapshot-active"&&q.method==="POST"){
+   await ensureOrdersSchema(e);await ensureReviewQueueSchema(e);
+   const body=await q.json().catch(()=>({})),by=t(body.responsible_name||"Operação",120)||"Operação";
+   const existing=await e.ORDER_DB.prepare("SELECT snapshot_at_utc FROM order_review_queue_state WHERE queue_name='provisorio'").first();
+   if(existing){const count=await e.ORDER_DB.prepare("SELECT COUNT(*) AS count FROM order_review_queue WHERE queue_name='provisorio' AND status='pendente'").first();return J({ok:true,added:0,already_snapshot:true,pending:Number(count?.count||0),snapshot_at_utc:existing.snapshot_at_utc},200,h)}
+   await e.ORDER_DB.prepare("INSERT INTO order_review_queue_state(queue_name) VALUES('provisorio')").run();
+   const activeRows=await e.ORDER_DB.prepare("SELECT order_key FROM orders WHERE COALESCE(record_state,'active')='active' ORDER BY day,general_number").all();
+   for(const item of activeRows.results||[])await e.ORDER_DB.prepare("INSERT OR IGNORE INTO order_review_queue(order_key,queue_name,status,added_by) VALUES(?,'provisorio','pendente',?)").bind(item.order_key,by).run();
+   return J({ok:true,added:(activeRows.results||[]).length,already_snapshot:false},200,h)
+ }
+ const reviewResolve=u.pathname.match(/^\/staff-review-queue\/([^/]+)\/resolve$/);
+ if(reviewResolve&&q.method==="POST"){
+   await ensureReviewQueueSchema(e);
+   const body=await q.json().catch(()=>({})),by=t(body.responsible_name||"Operação",120)||"Operação",k=decodeURIComponent(reviewResolve[1]);
+   const result=await e.ORDER_DB.prepare("UPDATE order_review_queue SET status='verificado',reviewed_at_utc=CURRENT_TIMESTAMP,reviewed_by=?,note=? WHERE queue_name='provisorio' AND order_key=? AND status='pendente'").bind(by,t(body.note||"",500),k).run();
+   if(!result.meta?.changes)return J({ok:false,erro:"Pedido não está pendente na fila provisória."},404,h);
+   return J({ok:true,order_key:k},200,h)
+ }
  if(u.pathname==="/staff-orders"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),d=u.searchParams.get("day")||B().day,inc=u.searchParams.get("include_cancelled")==="1",w=inc?"1=1":"COALESCE(record_state,'active')='active'",st=s&&en?e.ORDER_DB.prepare("SELECT * FROM orders WHERE day BETWEEN ? AND ? AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(s,en):e.ORDER_DB.prepare("SELECT * FROM orders WHERE (day=? OR (?=0 AND COALESCE(record_state,'active')='active' AND (COALESCE(payment_status,'') NOT IN ('pago','gratuito') OR COALESCE(payment_paid_cents,0)<COALESCE(total_cents,0)))) AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(d,Number(u.searchParams.has("day"))),r=await st.all();return J({ok:true,orders:await withRoomWhatsappStatus(e,await staffOrdersWithWhatsappReceipts(e,await staffOrdersWithPixReview(e,r.results||[])))},200,h)}
  if(u.pathname==="/staff-archive"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),ac=u.searchParams.get("action"),w=["1=1"],b=[];if(s&&en){w.push("o.day BETWEEN ? AND ?");b.push(s,en)}if(ac){w.push("a.action=?");b.push(ac)}let r=await e.ORDER_DB.prepare("SELECT a.* FROM order_archive a JOIN orders o ON o.order_key=a.order_key WHERE "+w.join(" AND ")+" ORDER BY archived_at_utc DESC LIMIT 10000").bind(...b).all();return J({ok:true,archive:(r.results||[]).map(a=>{let s={};try{s=JSON.parse(a.snapshot_json)}catch{}return{...s,archive_action:a.action,archive_responsible_name:a.responsible_name,archive_reason:a.reason,archived_at_utc:a.archived_at_utc,archived_original:true}})},200,h)}
 
