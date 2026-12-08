@@ -3234,7 +3234,7 @@ function pedidosWhatsappLink(order) {
 </script>
 <script>
 const W='https://pagbanktoken.seabrarestauranteba-27c.workers.dev';let orders=[],lastIds=new Set(),activeView='todos',editing=null,cancelling=null,cashOrder=null,cashItems=[],reportOrders=[],dailyAllOrders=[],dailyViewOrders=[],dailyArchive=[],dailyShiftView='all',dailyShiftSettings={lunch:{enabled:true,start:'11:00',end:'15:00'},dinner:{enabled:true,start:'17:00',end:'23:00'}},orderTrackingSettings={enabled:false,base_minutes:25,minutes_per_order:4},counterDraft={},drinkSettings={refri_brands:['Coca-Cola'],juice_flavors:[],juice_price:0},productCosts=[],fiscalSettings={enabled:true,allow_at_order:true,allow_at_cash:true,portal_url:'',provider_mode:'portal',issuer:{},fields:[{key:'cpf_cnpj',label:'CPF ou CNPJ',enabled:true,required:false},{key:'nome_razao',label:'Nome / Razão social',enabled:true,required:false},{key:'email',label:'E-mail',enabled:true,required:false},{key:'telefone',label:'Telefone',enabled:true,required:false},{key:'cep',label:'CEP',enabled:true,required:false},{key:'endereco',label:'Endereço',enabled:true,required:false},{key:'numero',label:'Número',enabled:true,required:false},{key:'bairro',label:'Bairro',enabled:true,required:false},{key:'cidade',label:'Cidade',enabled:true,required:false},{key:'uf',label:'UF',enabled:true,required:false},{key:'observacoes',label:'Observações fiscais',enabled:true,required:false}]},fiscalOrder=null;const BRL=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),C=c=>BRL((Number(c)||0)/100),esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-async function api(p,o={}){let c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);try{let r=await fetch(W+p,{...o,signal:o.signal||c.signal,headers:{'Content-Type':'application/json',...(o.headers||{})}}),d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Object.assign(Error(d.erro||'Falha na operação'),{status:r.status});return d}finally{clearTimeout(tm)}}function active(o){return(o.record_state||'active')==='active'}function g(o){return'#'+String(o.general_number||0).padStart(3,'0')}function nowISO(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}function utc(s){return s?new Date(String(s).replace(' ','T')+'Z'):null}function mins(a,b){a=utc(a);b=utc(b);return a&&b?Math.round((b-a)/60000):null}
+async function api(p,o={}){let c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);try{let r=await fetch(W+p,{...o,signal:o.signal||c.signal,headers:{'Content-Type':'application/json',...(o.headers||{})}}),d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Object.assign(Error(d.erro||'Falha na operação'),{status:r.status});return d}finally{clearTimeout(tm)}}function active(o){return(o.record_state||'active')==='active'}function nowISO(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}function orderDaySuffix(o){const day=String(o?.day||'').trim();const today=nowISO();if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day===today)return '';return ' · '+day.split('-').reverse().join('/')}function g(o){return'#'+String(o.general_number||0).padStart(3,'0')+orderDaySuffix(o)}function utc(s){return s?new Date(String(s).replace(' ','T')+'Z'):null}function mins(a,b){a=utc(a);b=utc(b);return a&&b?Math.round((b-a)/60000):null}
 let soundOn=localStorage.getItem('seabraSound')==='1',audioCtx=null;function toggleSound(){soundOn=!soundOn;localStorage.setItem('seabraSound',soundOn?'1':'0');soundBtn.textContent=soundOn?'🔔 Som ligado':'🔕 Ativar som';if(soundOn){audioCtx=new (window.AudioContext||window.webkitAudioContext)();beep()}}function beep(){if(!soundOn)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.frequency.value=880;g.gain.value=.18;o.start();setTimeout(()=>{o.stop()},250)}catch{}}
 let kitchenAlarmLog={};
 function tone(freq,dur,gain=.18,delay=0){
@@ -4354,9 +4354,9 @@ async function cash123LoadHistory(event) {
   const day = document.getElementById('cash123HistoryDay').value;
   const version = ++cash123HistoryVersion;
   const message = document.getElementById('cash123HistoryDateStatus');
-  if (!day || day === nowISO()) {
-    cash123HistoryOrders = null;
-    message.textContent = '';
+  if (!day) {
+    cash123HistoryOrders = [];
+    message.textContent = 'Informe a data dos pedidos.';
     cash123PaymentHistory();
     return;
   }
@@ -4459,7 +4459,6 @@ async function cash123SaveHistory(event) {
     closeM('cash123HistoryModal');
     if (cash123HistoryOrders) await cash123LoadHistory();
     else await loadOrders();
-    renderCashGroupHistory();
   } catch (error) {
     message.textContent = error.message;
   } finally {
