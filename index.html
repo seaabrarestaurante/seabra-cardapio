@@ -1030,6 +1030,17 @@ const BRL=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const d
 'Extras':[['Ovo',2.99,'','img_028_64e57b7f10cba185.jpg','ovo'],['Batata frita',11.99,'','img_029_838cd46b2672aef9.jpg',''],['Salada Tomate e Alface',2.99,'Tomate e alface frescos.','img_050_salada_alface_tomate.png',''],['Arroz',4.99,'','img_031_0f8465a05342bef3.jpg',''],['Feijão',4.99,'','img_032_84351f3d6b12e886.jpg',''],['Sumo de limão',1.5,'','img_033_1f42dde1d1a7235c.jpg','']]};
 let cart=[];let deliveryQuote=null;let menuAvailability={};let fiscalSettings={enabled:true,allow_at_order:true,allow_at_cash:true,portal_url:'',provider_mode:'portal',issuer:{},fields:[{key:'cpf_cnpj',label:'CPF ou CNPJ',enabled:true,required:false},{key:'nome_razao',label:'Nome / Razão social',enabled:true,required:false},{key:'email',label:'E-mail',enabled:true,required:false},{key:'telefone',label:'Telefone',enabled:true,required:false},{key:'cep',label:'CEP',enabled:true,required:false},{key:'endereco',label:'Endereço',enabled:true,required:false},{key:'numero',label:'Número',enabled:true,required:false},{key:'bairro',label:'Bairro',enabled:true,required:false},{key:'cidade',label:'Cidade',enabled:true,required:false},{key:'uf',label:'UF',enabled:true,required:false},{key:'observacoes',label:'Observações fiscais',enabled:true,required:false}]};let drinkSettings={refri_brands:['Coca-Cola'],juice_flavors:[],juice_price:0};const accomp=['Arroz','Salada de tomate','Salada de alface com tomate','Feijão tropeiro','Feijão de caldo','Batata frita'];
 data.Extras = (data.Extras || []).map(item => item[0] === 'Salada de alface com tomate' ? ['Salada Tomate e Alface', item[1], item[2]?.replace('Alface fresca com tomate.', 'Tomate e alface frescos.'), item[3], item[4]] : item);
+let menuImageOverrides={};
+function validMenuImage(value){return typeof value==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(value)}
+async function loadMenuImages(){
+  try{
+    const response=await fetch(PAGBANK_WORKER_URL+'/menu-images',{cache:'no-store'}),result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok||!result.images||typeof result.images!=='object')return;
+    menuImageOverrides=result.images;
+    for(const items of Object.values(data))for(const item of items){const image=menuImageOverrides[item[0]];if(validMenuImage(image))item[3]=image}
+    render(document.getElementById('q')?.value||'');
+  }catch(error){console.warn('Fotos dos produtos:',error)}
+}
 accomp.splice(1, 2, 'Salada Tomate e Alface');
 const checkoutQrOrigin=SeabraCheckout.origin(location.search);
 const checkoutHotelQr=SeabraCheckout.hotelCard(location.search,location.hash);
@@ -3061,7 +3072,7 @@ async function sendWhats(pay='Pagamento na entrega',dest=null,order=null,options
 void SeabraMenuConfig.showPromotion(PAGBANK_WORKER_URL);
 SeabraPublicCalendar.mount(PAGBANK_WORKER_URL);
 Promise.resolve().then(async()=>{
-  await Promise.allSettled([loadFiscalSettings(),loadDrinkSettings(),loadMenuAvailability(),loadDailySpecial(),loadSalesChampions(),loadMercearia(),SeabraSkewers.load()]);
+  await Promise.allSettled([loadFiscalSettings(),loadDrinkSettings(),loadMenuAvailability(),loadMenuImages(),loadDailySpecial(),loadSalesChampions(),loadMercearia(),SeabraSkewers.load()]);
 });
 
 // Atualização 10/11/2026: painel interno de pedidos sem PIN temporariamente, com produção, pagamento e entrega.
