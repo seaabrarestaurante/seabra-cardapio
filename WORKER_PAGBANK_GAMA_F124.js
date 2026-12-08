@@ -4201,7 +4201,10 @@ async function prepareScheduledPix(body, headers) {
     return {response:scheduledPixInvalid('Confira os itens e os preços deste pedido antes de gerar o Pix.',headers)};
   }
   const subtotal=items.reduce((total,item)=>total+item.quantity*item.unit_amount,0);
-  const packaging=items.reduce((total,item)=>total+(isKitchenItem(item)?item.quantity*200:0),0);
+  // A embalagem só existe para retirada, quarto e entrega. Mesa e balcão não cobram embalagem.
+  const packaging=['Quarto','Retirada','Entrega'].includes(body.destination.type)
+    ? items.reduce((total,item)=>total+(isKitchenItem(item)?item.quantity*200:0),0)
+    : 0;
   const service=body.destination.type==='Quarto'?300:0;
   const total=subtotal+packaging+service;
   if (!Number.isSafeInteger(total) || total<1 || total>99999999999) {
@@ -4668,6 +4671,44 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
    let b=await q.json(),cfg={enabled:b.enabled!==false,title:t(b.title||"Campeões de venda",80)};
    await e.ORDER_DB.prepare("INSERT INTO app_settings(setting_key,value_json,updated_at_utc) VALUES('sales_champions_config',?,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET value_json=excluded.value_json,updated_at_utc=CURRENT_TIMESTAMP").bind(JSON.stringify(cfg)).run();
    return J({ok:true,config:cfg},200,h)
+ }
+ if(u.pathname==="/menu-images"){
+   const prefix="menu_image:";
+   const slug=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);
+   const validImage=value=>{
+     if(typeof value!=="string"||value.length>360000)return false;
+     const matched=value.match(/^data:image\/(jpeg|png|webp);base64,([a-z0-9+/]+={0,2})$/i);
+     if(!matched||matched[2].length%4!==0)return false;
+     try{
+       const header=atob(matched[2].slice(0,16));
+       if(matched[1].toLowerCase()==="jpeg")return header.startsWith("\xff\xd8\xff");
+       if(matched[1].toLowerCase()==="png")return header.startsWith("\x89PNG\r\n\x1a\n");
+       return header.startsWith("RIFF")&&header.slice(8,12)==="WEBP";
+     }catch(_){return false}
+   };
+   if(q.method==="GET"){
+     const rows=await e.ORDER_DB.prepare("SELECT value_json FROM app_settings WHERE setting_key LIKE ? ORDER BY setting_key").bind(prefix+"%").all();
+     const images={};
+     for(const row of rows.results||[]){
+       const value=parse(row.value_json||"")||{};
+       if(value.name&&validImage(value.image))images[value.name]=value.image;
+     }
+     return J({ok:true,images},200,h);
+   }
+   if(q.method==="PATCH"){
+     const input=await q.json().catch(()=>null),name=t(input?.item_name||"",120).trim(),image=typeof input?.image==="string"?input.image:"";
+     if(!input||typeof input!=="object"||Array.isArray(input)||!name)return J({ok:false,erro:"Informe o produto para a foto."},400,h);
+     const settingKey=prefix+slug(name);
+     if(!image){
+       await e.ORDER_DB.prepare("DELETE FROM app_settings WHERE setting_key=?").bind(settingKey).run();
+       return J({ok:true,item_name:name,image:"",fallback:true},200,h);
+     }
+     if(!validImage(image))return J({ok:false,erro:"Escolha uma foto JPG, PNG ou WebP de até 360 KB após a compressão."},400,h);
+     const stored=JSON.stringify({name,image});
+     await e.ORDER_DB.prepare("INSERT INTO app_settings(setting_key,value_json,updated_at_utc) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET value_json=excluded.value_json,updated_at_utc=CURRENT_TIMESTAMP").bind(settingKey,stored).run();
+     return J({ok:true,item_name:name,image},200,h);
+   }
+   return J({ok:false,erro:"Método não suportado."},405,h);
  }
 /* Insert before the Worker's fiscal-settings routes, replacing the two old drink-settings branches. */
  if(u.pathname==="/drink-settings"||u.pathname==="/promotion-banner"){
