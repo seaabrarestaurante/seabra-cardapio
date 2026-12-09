@@ -1,5 +1,4 @@
 {
-  // Publicação automática pelo Cloudflare Workers Builds
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "pagbanktoken",
   "main": "WORKER_PAGBANK_GAMA_F124.js",
@@ -18,5 +17,9 @@
         "database_id": "8ee18ed5-980a-4f2d-a8e4-265816d5bc4e"
       }
     ]
+  },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
   }
 }

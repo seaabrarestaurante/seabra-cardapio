@@ -4467,6 +4467,19 @@ async function billingRoute(request,env,url,headers){
   return null;
 }
 
+async function seabraStaticAsset(q,e){
+  if(!e?.ASSETS||!['GET','HEAD'].includes(q.method))return null;
+  const u=new URL(q.url),paths=[];
+  if(u.pathname==='/')paths.push('/index.html');
+  else if(u.pathname==='/painel'||u.pathname==='/painel/')paths.push('/painel/index.html','/painel.html');
+  else paths.push(u.pathname);
+  for(const pathname of paths){
+    const assetUrl=new URL(q.url);assetUrl.pathname=pathname;
+    const response=await e.ASSETS.fetch(new Request(assetUrl.toString(),q));
+    if(response.status!==404)return response;
+  }
+  return null;
+}
 const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});if(u.pathname==="/payment-methods"&&q.method==="GET")return J({ok:true,pix:true,card:Boolean(e.PAGBANK_TOKEN),card_confirmation:'pagbank_webhook'},200,h);
  try{
  const skewerSettingsResponse=await f124SkewerRoute(q,e,u,h);
@@ -5325,6 +5338,8 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
   const pixStaffResponse=await seabraStaffPixRoute(q,e,u,h);
   if(pixStaffResponse)return pixStaffResponse;
 if(u.pathname==="/pagbank-webhook"&&q.method==="POST")return J({ok:true,recebido:true},200,h);
+ const staticAsset=await seabraStaticAsset(q,e);
+ if(staticAsset)return staticAsset;
  return J({ok:false,erro:"Rota nao encontrada.",rota:u.pathname},404,h)
  }catch(err){
    if(err?.paymentStatus)return J({ok:false,erro:err.message},err.paymentStatus,h);
