@@ -45,25 +45,6 @@ async function ensureOrdersSchema(e){
     INIT_STAGE="ready";
 }
 
-async function ensureReviewQueueSchema(e){
-    const db=e.ORDER_DB;
-    await db.prepare(`CREATE TABLE IF NOT EXISTS order_review_queue(
-      order_key TEXT PRIMARY KEY,
-      queue_name TEXT NOT NULL DEFAULT 'provisorio',
-      status TEXT NOT NULL DEFAULT 'pendente',
-      added_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      added_by TEXT NOT NULL DEFAULT '',
-      reviewed_at_utc TEXT,
-      reviewed_by TEXT NOT NULL DEFAULT '',
-      note TEXT NOT NULL DEFAULT ''
-    )`).run();
-    await db.prepare(`CREATE TABLE IF NOT EXISTS order_review_queue_state(
-      queue_name TEXT PRIMARY KEY,
-      snapshot_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )`).run();
-    await db.prepare("CREATE INDEX IF NOT EXISTS idx_order_review_queue_status ON order_review_queue(queue_name,status,added_at_utc)").run();
-}
-
 async function ensureQrSchema(e){
     const db=e.ORDER_DB;
     await db.prepare(`CREATE TABLE IF NOT EXISTS qr_accesses(
@@ -287,8 +268,8 @@ async function ensurePaymentGroupSchema(db){
 
 const F123_CASH_CATALOG = [{"id":"Sopa de Carne","name":"Sopa de Carne","category":"Sopas","price_cents":2300,"image":"img_036_sopa.png","description":"Sopa de carne da casa.","kind":"","options":[],"kitchen_item":true},{"id":"Filezinhos de Frango","name":"Filezinhos de Frango","category":"Pratos Executivos","price_cents":2599,"image":"img_002_f47e984ca15c19a0.png","description":"Filezinhos de frango. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Alcatra Acebolada","name":"Alcatra Acebolada","category":"Pratos Executivos","price_cents":3299,"image":"img_003_468860526f7fe191.png","description":"Alcatra acebolada. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Frango ou Carne à Parmegiana","name":"Frango ou Carne à Parmegiana","category":"Pratos Executivos","price_cents":3999,"image":"img_005_eb8016876c7a372b.jpg","description":"Parmegiana. Escolha de 1 a 3 acompanhamentos.","kind":"exec","options":["Arroz","Salada de tomate","Salada de alface com tomate","Feijão tropeiro","Feijão de caldo","Batata frita"],"kitchen_item":true},{"id":"Carneiro","name":"Carneiro","category":"Pratos Executivos","price_cents":3699,"image":"img_006_c2e5fe94ba78371a.png","description":"Carneiro, arroz, pirão e salada.","kind":"","options":[],"kitchen_item":true},{"id":"Salada Tropical da Casa","name":"Salada Tropical da Casa","category":"Salada Tropical","price_cents":2999,"image":"img_008_f13e3bb17009473f.jpg","description":"Mix de folhas, cenoura, brócolis, macarrão parafuso, manga, ricota, ovo de codorna, tomate e milho. Molho de mostarda.","kind":"salada","options":[],"kitchen_item":true},{"id":"Cuscuz com ovo e queijo","name":"Cuscuz com ovo e queijo","category":"Cuscuz","price_cents":1800,"image":"","description":"Cuscuz com ovo e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"Chapada Diamantina","name":"Chapada Diamantina","category":"Cuscuz","price_cents":1799,"image":"img_010_97194ef9a62ac6e0.png","description":"Cuscuz recheado com carne ou frango desfiado e queijo muçarela.","kind":"chapada","options":[],"kitchen_item":true},{"id":"Completão","name":"Completão","category":"Cuscuz","price_cents":2599,"image":"img_009_439dd6d421305c42.jpg","description":"Cuscuz com queijo, carne ou frango e ovo.","kind":"completao","options":[],"kitchen_item":true},{"id":"Cuscuz com Carneiro","name":"Cuscuz com Carneiro","category":"Cuscuz","price_cents":2899,"image":"img_011_ba12fa61e3bb1a3a.jpg","description":"Cuscuz com carneiro cozido.","kind":"","options":[],"kitchen_item":true},{"id":"Omelete de Frango","name":"Omelete de Frango","category":"Omeletes","price_cents":1799,"image":"img_012_ea306bac8db3b52b.png","description":"Frango desfiado, queijo, tomate e cebola.","kind":"","options":[],"kitchen_item":true},{"id":"Omelete de Carne do Sol","name":"Omelete de Carne do Sol","category":"Omeletes","price_cents":1999,"image":"img_013_44b0f11db4e529ad.png","description":"Carne do sol desfiada, queijo, tomate e cebola.","kind":"","options":[],"kitchen_item":true},{"id":"Tapioca de Frango","name":"Tapioca de Frango","category":"Tapiocas","price_cents":1799,"image":"img_014_d79458570e6609d4.png","description":"Frango desfiado e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"Tapioca de Carne do Sol","name":"Tapioca de Carne do Sol","category":"Tapiocas","price_cents":1999,"image":"img_015_ed86faae49eef083.png","description":"Carne do sol desfiada e queijo.","kind":"","options":[],"kitchen_item":true},{"id":"X-Salada","name":"X-Salada","category":"Hambúrgueres","price_cents":1699,"image":"img_016_e5577318454860a7.jpg","description":"Hambúrguer, queijo muçarela, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Frango","name":"X-Frango","category":"Hambúrgueres","price_cents":2000,"image":"img_017_c65dd6bcbfdb433a.jpg","description":"120 g de frango, queijo, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Alcatra","name":"X-Alcatra","category":"Hambúrgueres","price_cents":2800,"image":"img_018_583457c772eb723a.jpg","description":"120 g de alcatra, queijo, alface e tomate.","kind":"burger","options":[],"kitchen_item":true},{"id":"X-Tudo","name":"X-Tudo","category":"Hambúrgueres","price_cents":2499,"image":"img_019_363539e7a6852e53.jpg","description":"Hambúrguer, frango, ovo, queijo muçarela, tomate e alface.","kind":"burger","options":[],"kitchen_item":true},{"id":"Heineken lata","name":"Heineken lata","category":"Bebidas","price_cents":1300,"image":"img_035_heineken_lata.png","description":"Heineken lata gelada.","kind":"","options":[],"kitchen_item":false},{"id":"Água com gás 500 ml","name":"Água com gás 500 ml","category":"Bebidas","price_cents":500,"image":"img_020_475368b15aeb3a4c.jpg","description":"Garrafa 500 ml — com gás.","kind":"","options":[],"kitchen_item":false},{"id":"Água sem gás 500 ml","name":"Água sem gás 500 ml","category":"Bebidas","price_cents":400,"image":"img_021_52ac406cdf00dcca.jpg","description":"Garrafa 500 ml — sem gás.","kind":"","options":[],"kitchen_item":false},{"id":"Água 1,5 L","name":"Água 1,5 L","category":"Bebidas","price_cents":800,"image":"img_022_838a0d7e09e8dd08.jpg","description":"Garrafa 1,5 litro — sem gás.","kind":"","options":[],"kitchen_item":false},{"id":"Refrigerante 350 ml","name":"Refrigerante 350 ml","category":"Bebidas","price_cents":699,"image":"img_023_bd055632942ebb14.jpg","description":"Escolha a marca e depois Normal ou Zero.","kind":"refri","options":[],"kitchen_item":false},{"id":"Suco","name":"Suco","category":"Bebidas","price_cents":800,"image":"img_033_1f42dde1d1a7235c.jpg","description":"Escolha o sabor disponível.","kind":"suco","options":[],"kitchen_item":false},{"id":"Café 200 ml","name":"Café 200 ml","category":"Cafés","price_cents":499,"image":"img_025_0349abf2bfe33061.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Café com leite 200 ml","name":"Café com leite 200 ml","category":"Cafés","price_cents":599,"image":"img_026_9c4ce0bb6e11411e.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Café descafeinado 200 ml","name":"Café descafeinado 200 ml","category":"Cafés","price_cents":699,"image":"img_027_57047306cc5a2008.jpg","description":"","kind":"","options":[],"kitchen_item":false},{"id":"Ovo","name":"Ovo","category":"Extras","price_cents":299,"image":"img_028_64e57b7f10cba185.jpg","description":"","kind":"ovo","options":[],"kitchen_item":true},{"id":"Batata frita","name":"Batata frita","category":"Extras","price_cents":799,"image":"img_029_838cd46b2672aef9.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Salada de alface com tomate","name":"Salada de alface com tomate","category":"Extras","price_cents":299,"image":"img_050_salada_alface_tomate.png","description":"Alface fresca com tomate.","kind":"","options":[],"kitchen_item":true},{"id":"Arroz","name":"Arroz","category":"Extras","price_cents":499,"image":"img_031_0f8465a05342bef3.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Feijão","name":"Feijão","category":"Extras","price_cents":499,"image":"img_032_84351f3d6b12e886.jpg","description":"","kind":"","options":[],"kitchen_item":true},{"id":"Sumo de limão","name":"Sumo de limão","category":"Extras","price_cents":150,"image":"img_033_1f42dde1d1a7235c.jpg","description":"","kind":"","options":[],"kitchen_item":false}];
 
-F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='Omelete de Frango'),0,{id:'Pão com ovo',name:'Pão com ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
-if(!F123_CASH_CATALOG.some(item=>item.name==='Pão com queijo e ovo'))F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='Omelete de Frango'),0,{id:'Pão com queijo e ovo',name:'Pão com queijo e ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com queijo e ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
+F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='X-Salada'),0,{id:'Pão com ovo',name:'Pão com ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
+if(!F123_CASH_CATALOG.some(item=>item.name==='Pão com queijo e ovo'))F123_CASH_CATALOG.splice(F123_CASH_CATALOG.findIndex(item=>item.name==='X-Salada'),0,{id:'Pão com queijo e ovo',name:'Pão com queijo e ovo',category:'Lanches',price_cents:0,image:'',description:'Pão com queijo e ovo. Foto a inserir pelo painel.',kind:'',options:[],kitchen_item:true});
 for(const item of F123_CASH_CATALOG){if(item.category==='Hambúrgueres')item.category='Lanches';if(item.name==='Batata frita')item.price_cents=1199;}
 
 const f123ManualMethods = new Set(['pix','dinheiro','debito','credito','cartao','especie','transferencia','outro','cartao debito','cartao credito','cartao de debito','cartao de credito']);
@@ -300,7 +281,7 @@ const f123PortionKeys = new Map([
 for(const item of F123_CASH_CATALOG){
   const priceUpdates={'Chapada Diamantina':2299,'Omelete de Frango':2399,'Omelete de Carne do Sol':2999,'Tapioca de Frango':2199,'Tapioca de Carne do Sol':2899};
   if(Number.isInteger(priceUpdates[item.name])) item.price_cents=priceUpdates[item.name];
-  item.options=(item.options||[]).filter(name=>name!=='Salada de tomate').map(name=>name==='Salada de alface com tomate'?'Salada Tomate e Alface':name);
+  item.options=(item.options||[]).filter(name=>name!=='Salada de tomate'&&!/^feijão/i.test(name)).map(name=>name==='Salada de alface com tomate'?'Salada Tomate e Alface':name);
   if(item.name==='Salada de alface com tomate'){
     item.id='Salada Tomate e Alface';
     item.name='Salada Tomate e Alface';
@@ -4467,19 +4448,6 @@ async function billingRoute(request,env,url,headers){
   return null;
 }
 
-async function seabraStaticAsset(q,e){
-  if(!e?.ASSETS||!['GET','HEAD'].includes(q.method))return null;
-  const u=new URL(q.url),paths=[];
-  if(u.pathname==='/')paths.push('/index.html');
-  else if(u.pathname==='/painel'||u.pathname==='/painel/')paths.push('/painel/index.html','/painel.html');
-  else paths.push(u.pathname);
-  for(const pathname of paths){
-    const assetUrl=new URL(q.url);assetUrl.pathname=pathname;
-    const response=await e.ASSETS.fetch(new Request(assetUrl.toString(),q));
-    if(response.status!==404)return response;
-  }
-  return null;
-}
 const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});if(u.pathname==="/payment-methods"&&q.method==="GET")return J({ok:true,pix:true,card:Boolean(e.PAGBANK_TOKEN),card_confirmation:'pagbank_webhook'},200,h);
  try{
  const skewerSettingsResponse=await f124SkewerRoute(q,e,u,h);
@@ -5172,30 +5140,6 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
    let saved=await I(e,b);if(ctx&&ctx.waitUntil)ctx.waitUntil(snapshotCosts(e,saved.k,Array.isArray(b.items)?b.items:[]));const whatsappStartRef=await createWhatsappOrderThread(e,saved.k);deferWhatsappOrder(ctx,e,saved.k,[],u.origin,payer);const savedOrder=await e.ORDER_DB.prepare("SELECT tracking_token FROM orders WHERE order_key=?").bind(saved.k).first();return J({ok:true,...identity,order_key:saved.k,tracking_token:savedOrder?.tracking_token||'',whatsapp_start_ref:whatsappStartRef,scheduled_for:admission.schedule||null},200,h)
   }
   if(u.pathname==="/orders"&&q.method==="POST"){const b=await q.json();if(b.scheduled_for!=null)return scheduledPixInvalid("Finalize pedidos agendados pelo Pix no cardápio.",h);await f128ValidateJuicePricing(e.ORDER_DB,b);await f124ResolveSkewerOrder(e.ORDER_DB,b);let r=await I(e,b);return J({ok:true,order_key:r.k},200,h)}
- if(u.pathname==="/staff-review-queue"&&q.method==="GET"){
-   await ensureOrdersSchema(e);await ensureReviewQueueSchema(e);
-   const state=await e.ORDER_DB.prepare("SELECT snapshot_at_utc FROM order_review_queue_state WHERE queue_name='provisorio'").first();
-   const r=await e.ORDER_DB.prepare("SELECT q.status AS review_status,q.added_at_utc AS review_added_at_utc,q.added_by AS review_added_by,q.reviewed_at_utc AS review_reviewed_at_utc,q.reviewed_by AS review_reviewed_by,q.note AS review_note,o.* FROM order_review_queue q JOIN orders o ON o.order_key=q.order_key WHERE q.queue_name='provisorio' AND q.status='pendente' ORDER BY o.day,o.general_number").all();
-   return J({ok:true,snapshot_taken:Boolean(state),snapshot_at_utc:state?.snapshot_at_utc||null,orders:(r.results||[]).map(row)},200,h)
- }
- if(u.pathname==="/staff-review-queue/snapshot-active"&&q.method==="POST"){
-   await ensureOrdersSchema(e);await ensureReviewQueueSchema(e);
-   const body=await q.json().catch(()=>({})),by=t(body.responsible_name||"Operação",120)||"Operação";
-   const existing=await e.ORDER_DB.prepare("SELECT snapshot_at_utc FROM order_review_queue_state WHERE queue_name='provisorio'").first();
-   if(existing){const count=await e.ORDER_DB.prepare("SELECT COUNT(*) AS count FROM order_review_queue WHERE queue_name='provisorio' AND status='pendente'").first();return J({ok:true,added:0,already_snapshot:true,pending:Number(count?.count||0),snapshot_at_utc:existing.snapshot_at_utc},200,h)}
-   await e.ORDER_DB.prepare("INSERT INTO order_review_queue_state(queue_name) VALUES('provisorio')").run();
-   const activeRows=await e.ORDER_DB.prepare("SELECT order_key FROM orders WHERE COALESCE(record_state,'active')='active' ORDER BY day,general_number").all();
-   for(const item of activeRows.results||[])await e.ORDER_DB.prepare("INSERT OR IGNORE INTO order_review_queue(order_key,queue_name,status,added_by) VALUES(?,'provisorio','pendente',?)").bind(item.order_key,by).run();
-   return J({ok:true,added:(activeRows.results||[]).length,already_snapshot:false},200,h)
- }
- const reviewResolve=u.pathname.match(/^\/staff-review-queue\/([^/]+)\/resolve$/);
- if(reviewResolve&&q.method==="POST"){
-   await ensureReviewQueueSchema(e);
-   const body=await q.json().catch(()=>({})),by=t(body.responsible_name||"Operação",120)||"Operação",k=decodeURIComponent(reviewResolve[1]);
-   const result=await e.ORDER_DB.prepare("UPDATE order_review_queue SET status='verificado',reviewed_at_utc=CURRENT_TIMESTAMP,reviewed_by=?,note=? WHERE queue_name='provisorio' AND order_key=? AND status='pendente'").bind(by,t(body.note||"",500),k).run();
-   if(!result.meta?.changes)return J({ok:false,erro:"Pedido não está pendente na fila provisória."},404,h);
-   return J({ok:true,order_key:k},200,h)
- }
  if(u.pathname==="/staff-orders"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),d=u.searchParams.get("day")||B().day,inc=u.searchParams.get("include_cancelled")==="1",w=inc?"1=1":"COALESCE(record_state,'active')='active'",st=s&&en?e.ORDER_DB.prepare("SELECT * FROM orders WHERE day BETWEEN ? AND ? AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(s,en):e.ORDER_DB.prepare("SELECT * FROM orders WHERE (day=? OR (?=0 AND COALESCE(record_state,'active')='active' AND (COALESCE(payment_status,'') NOT IN ('pago','gratuito') OR COALESCE(payment_paid_cents,0)<COALESCE(total_cents,0)))) AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(d,Number(u.searchParams.has("day"))),r=await st.all();return J({ok:true,orders:await withRoomWhatsappStatus(e,await staffOrdersWithWhatsappReceipts(e,await staffOrdersWithPixReview(e,r.results||[])))},200,h)}
  if(u.pathname==="/staff-archive"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),ac=u.searchParams.get("action"),w=["1=1"],b=[];if(s&&en){w.push("o.day BETWEEN ? AND ?");b.push(s,en)}if(ac){w.push("a.action=?");b.push(ac)}let r=await e.ORDER_DB.prepare("SELECT a.* FROM order_archive a JOIN orders o ON o.order_key=a.order_key WHERE "+w.join(" AND ")+" ORDER BY archived_at_utc DESC LIMIT 10000").bind(...b).all();return J({ok:true,archive:(r.results||[]).map(a=>{let s={};try{s=JSON.parse(a.snapshot_json)}catch{}return{...s,archive_action:a.action,archive_responsible_name:a.responsible_name,archive_reason:a.reason,archived_at_utc:a.archived_at_utc,archived_original:true}})},200,h)}
 
@@ -5338,8 +5282,6 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
   const pixStaffResponse=await seabraStaffPixRoute(q,e,u,h);
   if(pixStaffResponse)return pixStaffResponse;
 if(u.pathname==="/pagbank-webhook"&&q.method==="POST")return J({ok:true,recebido:true},200,h);
- const staticAsset=await seabraStaticAsset(q,e);
- if(staticAsset)return staticAsset;
  return J({ok:false,erro:"Rota nao encontrada.",rota:u.pathname},404,h)
  }catch(err){
    if(err?.paymentStatus)return J({ok:false,erro:err.message},err.paymentStatus,h);
