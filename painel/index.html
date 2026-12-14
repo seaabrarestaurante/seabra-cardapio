@@ -3800,7 +3800,8 @@ function kitchenImage(name,img){
   for(const x of m)if(n.includes(x[0]))return x[1];
   return '';
 }
-function isKitchenItem(i){const n=displayOrderItemName(i).toLowerCase(),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'];if(bev.some(x=>n.includes(x))||counter.some(x=>n.includes(x)))return false;if(i&&i.kitchen_item===true)return true;if(i&&i.kitchen_item===false)return !/^item do pedido \d+$/i.test(n);return true}
+function kitchenCategory(i){return String(i?.category||i?.category_name||i?.product_category||i?.group||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+function isKitchenItem(i){const n=displayOrderItemName(i).toLowerCase(),category=kitchenCategory(i),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'],nonKitchenCategories=['bebidas','cafes','mercearia','doces','limpeza pessoal','informatica','conveniencia'],kitchenCategories=['pratos executivos','cuscuz','omeletes','tapiocas','lanches','hamburgueres','espetinhos','extras','acompanhamentos'];if(nonKitchenCategories.includes(category)||bev.some(x=>n.includes(x))||counter.some(x=>n.includes(x)))return false;if(kitchenCategories.includes(category))return true;if(i&&i.kitchen_item===true)return true;if(i&&i.kitchen_item===false)return false;return true}
 function isLegacyCounterOnlyOrder(order){return order?.origin_type==='Balcao'&&order?.destination_meta?.from_menu!==true&&String(order.production_status||'').trim().toLowerCase()==='pronto'&&String(order.delivery_status||'').trim().toLowerCase()==='entregue'}
 
 function kitchenDestination(o){if(o.origin_type==='Mesa')return kitchenLocationNumber(o)||'Mesa';if(o.origin_type==='Retirada')return'Para levar';if(o.origin_type==='Quarto')return'Quarto de hotel';if(o.origin_type==='Entrega')return'Entrega';return o.origin_type||''}
@@ -3813,8 +3814,10 @@ function orderTableNumber(order){
 }
 function kitchenLocationNumber(o){if(o.origin_type==='Mesa'){const table=orderTableNumber(o);if(table)return'Mesa '+table;const details=String(o.destination_details||'');const label=String(o.destination_meta?.table_label||o.destination_meta?.table||'');return /^mesa livre$/i.test(label)||/\bmesa livre\b/i.test(details)?'Mesa Livre':''}if(o.origin_type==='Quarto'){let m=o.destination_meta||{};return m.apartment?'Quarto '+m.apartment:(m.room?'Quarto '+m.room:(o.origin_number?'Quarto '+o.origin_number:''))}return''}
 function pendingKitchenItems(order){
-  if(!active(order)||seabraScheduledPixPending(order)||isLegacyCounterOnlyOrder(order)||String(order.production_status||'').trim().toLowerCase()==='pronto')return [];
-  return (order.items||[]).filter(item=>isKitchenItem(item)&&String(item.production_status||'').trim().toLowerCase()!=='pronto');
+  if(!active(order)||seabraScheduledPixPending(order)||isLegacyCounterOnlyOrder(order))return [];
+  const items=Array.isArray(order.items)?order.items:[],hasItemStatuses=items.some(item=>Object.prototype.hasOwnProperty.call(item,'production_status'));
+  if(String(order.production_status||'').trim().toLowerCase()==='pronto'&&!hasItemStatuses)return [];
+  return items.filter(item=>isKitchenItem(item)&&String(item.production_status||'').trim().toLowerCase()!=='pronto');
 }
 function hasPendingKitchenItems(order){return pendingKitchenItems(order).length>0}
 function orderHasDrink(o){return (o.items||[]).some(i=>!isKitchenItem(i))}
