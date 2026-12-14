@@ -256,7 +256,8 @@ async function marketPurchaseWithItems(db,r){
 }
 function safeNum(v,d=0){let n=Number(v);return Number.isFinite(n)?n:d}
 function orderItemName(item,index=0){const source=item&&typeof item==='object'?item:{},name=t(source.name||source.title||source.item_name||source.product_name||source.label||'',120).trim();return name||`Item do pedido ${index+1}`}
-function normalizeOrderItem(item,index=0){const source=Array.isArray(item)?{name:item[0],unit_amount:item[1],description:item[2],image:item[3],kitchen_item:item[4],category:item[5]}:(item&&typeof item==='object'?item:{});return{...source,name:orderItemName(source,index)}}
+function safeOrderImage(value){const image=String(Array.isArray(value)?value[0]:(value||'')).trim();if(!image||/^data:/i.test(image)||image.length>300)return'';return image.slice(0,300)}
+function normalizeOrderItem(item,index=0){const source=Array.isArray(item)?{name:item[0],unit_amount:item[1],description:item[2],image:item[3],kitchen_item:item[4],category:item[5]}:(item&&typeof item==='object'?item:{});return{...source,name:orderItemName(source,index),image:safeOrderImage(source.image||source.img||source.image_url)}}
 function normalizeOrderItems(value){const list=Array.isArray(value)?value:(Array.isArray(value?.items)?value.items:(Array.isArray(value?.lines)?value.lines:[]));return list.map((item,index)=>normalizeOrderItem(item,index))}
 function row(x){const {scheduled_request_id,scheduled_request_hash,...visible}=x;return{...visible,room_production_release_required:roomNeedsRelease(x),delivery_items:deliveryItemsFromJson(x.delivery_items_json),items:normalizeOrderItems(parse(x.items_json)),destination_meta:parse(x.destination_meta_json||"{}"),weather:parse(x.weather_json||"{}"),fiscal:parse(x.fiscal_json||"{}"),payment_allocations:parse(x.payment_allocations_json||"[]"),payment_paid_cents:Number(x.payment_paid_cents||0)}}
 const PAYMENT_GROUP_ID=/^[a-z0-9_-]{16,80}$/i;
