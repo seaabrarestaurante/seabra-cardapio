@@ -256,7 +256,8 @@ async function marketPurchaseWithItems(db,r){
 }
 function safeNum(v,d=0){let n=Number(v);return Number.isFinite(n)?n:d}
 function orderItemName(item,index=0){const source=item&&typeof item==='object'?item:{},name=t(source.name||source.title||source.item_name||source.product_name||source.label||'',120).trim();return name||`Item do pedido ${index+1}`}
-function normalizeOrderItems(value){return Array.isArray(value)?value.map((item,index)=>{const source=item&&typeof item==='object'?item:{};return{...source,name:orderItemName(source,index)}}):[]}
+function normalizeOrderItem(item,index=0){const source=Array.isArray(item)?{name:item[0],unit_amount:item[1],description:item[2],image:item[3],kitchen_item:item[4],category:item[5]}:(item&&typeof item==='object'?item:{});return{...source,name:orderItemName(source,index)}}
+function normalizeOrderItems(value){const list=Array.isArray(value)?value:(Array.isArray(value?.items)?value.items:(Array.isArray(value?.lines)?value.lines:[]));return list.map((item,index)=>normalizeOrderItem(item,index))}
 function row(x){const {scheduled_request_id,scheduled_request_hash,...visible}=x;return{...visible,room_production_release_required:roomNeedsRelease(x),delivery_items:deliveryItemsFromJson(x.delivery_items_json),items:normalizeOrderItems(parse(x.items_json)),destination_meta:parse(x.destination_meta_json||"{}"),weather:parse(x.weather_json||"{}"),fiscal:parse(x.fiscal_json||"{}"),payment_allocations:parse(x.payment_allocations_json||"[]"),payment_paid_cents:Number(x.payment_paid_cents||0)}}
 const PAYMENT_GROUP_ID=/^[a-z0-9_-]{16,80}$/i;
 
@@ -3347,7 +3348,8 @@ async function releaseRoomProduction(request, env, url, headers, ctx) {
   return J({ ok:true, order:detail, whatsapp:{ status:detail.room_whatsapp_status } },200,headers);
 }
 
-function isKitchenItem(i){const n=String(orderItemName(i)).toLowerCase(),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'];if(bev.some(x=>n.includes(x))||counter.some(x=>n.includes(x)))return false;if(i&&i.kitchen_item===true)return true;if(i&&i.kitchen_item===false)return !/^item do pedido \d+$/i.test(n);return true}
+function kitchenCategory(i){return String(i?.category||i?.category_name||i?.product_category||i?.group||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+function isKitchenItem(i){const n=String(orderItemName(i)).toLowerCase(),category=kitchenCategory(i),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'],nonKitchenCategories=['bebidas','cafes','mercearia','doces','limpeza pessoal','informatica','conveniencia'],kitchenCategories=['pratos executivos','cuscuz','omeletes','tapiocas','lanches','hamburgueres','espetinhos','extras','acompanhamentos'];if(nonKitchenCategories.includes(category)||bev.some(x=>n.includes(x))||counter.some(x=>n.includes(x)))return false;if(kitchenCategories.includes(category))return true;if(i&&i.kitchen_item===true)return true;if(i&&i.kitchen_item===false)return false;return true}
 function isLegacyCounterOnlyOrder(order){return order?.origin_type==='Balcao'&&parse(order.destination_meta_json||'{}')?.from_menu!==true&&String(order.production_status||'').trim().toLowerCase()==='pronto'&&String(order.delivery_status||'').trim().toLowerCase()==='entregue'}
 
 function kitchenItemSnapshot(items) {
@@ -3383,12 +3385,12 @@ async function kitchenReadyRoute(request, env, url, headers, ctx) {
     const candidates = items.filter(isKitchenItem);
     const selected = body.mode === 'all' ? candidates : [items[body.itemIndex]].filter(item=>item && isKitchenItem(item));
     if (!selected.length) return J({ok:false,erro:'Nenhum prato do pedido foi selecionado.'},400,headers);
-    if (ready(order.production_status) || selected.every(item=>ready(item.production_status))) return J({ok:true,order:row(order)},200,headers);
+    if (selected.every(item=>ready(item.production_status))) return J({ok:true,order:row(order)},200,headers);
     for (const item of selected) item.production_status='pronto';
     const complete = candidates.every(item=>ready(item.production_status));
     const itemsJson = JSON.stringify(items);
     if (itemsJson.length > 100000) return J({ok:false,erro:'O pedido excede o limite para registrar o preparo.'},409,headers);
-    const status = complete ? 'pronto' : order.production_status || 'aguardando';
+    const status = complete ? 'pronto' : 'aguardando';
     const updated = await db.prepare(`UPDATE orders
       SET items_json=?,production_status=?,updated_at_utc=CURRENT_TIMESTAMP,
         production_started_at_utc=CASE WHEN ? THEN COALESCE(production_started_at_utc,created_at_utc) ELSE production_started_at_utc END,

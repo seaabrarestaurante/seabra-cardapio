@@ -1600,7 +1600,7 @@ function add(action='more'){
     }
   }
   startNewOrderWaterCycle();
-  cart.push({name:x[0],price:linePrice,unitPrice,quantity,choices,obs,consult,img:firstImg(x[3]),kitchenItem:SeabraCheckout.kitchenItem(x,data),beverage:SeabraCheckout.beverageItem(x,data)});
+  cart.push({name:x[0],price:linePrice,unitPrice,quantity,choices,obs,consult,img:firstImg(x[3]),category:x[5]==='mercearia'?'Mercearia':menuProductCategory(x),kitchenItem:SeabraCheckout.kitchenItem(x,data),beverage:SeabraCheckout.beverageItem(x,data)});
   finishMenuItemAdd(action);
 }
 function closeM(){modal.style.display='none'}
@@ -2825,6 +2825,7 @@ async function pagBankOrderPayload(dest,order=null){
       ...SeabraSkewers.orderFields(x),
       reference_id: String(i+1),
       name: x.name,
+      category: x.category || '',
       image:firstImg(x.img||''),
       kitchen_item:!!x.kitchenItem,
       description: [
@@ -2941,7 +2942,7 @@ function addWaterFromOffer(name){
   const item=Object.values(data).flat().find(line=>line[0]===name);
   if(!item){alert('A opção de água não está disponível no cardápio.');return false;}
   const price=Number(item[1]||0);
-  cart.push({name:item[0],price,unitPrice:price,quantity:1,choices:[],obs:'',consult:false,img:firstImg(item[3]),kitchenItem:SeabraCheckout.kitchenItem(item,data),beverage:true});
+  cart.push({name:item[0],price,unitPrice:price,quantity:1,choices:[],obs:'',consult:false,img:firstImg(item[3]),category:'Bebidas',kitchenItem:false,beverage:true});
   seabraWaterOfferState='added';
   update();
   return true;
@@ -3053,7 +3054,7 @@ async function submitOrderFast(dest,pay,lines=cart,options={}){
     ...(dest.scheduled_for ? {scheduled_for:dest.scheduled_for} : {}),
     customer:{name:dest.name,phone:dest.phone||''},
     destination:{type:dest.type,details:dest.details,address:dest.address||null,meta:seabraDestinationMetaForSubmit(dest,amounts)},
-    items:lines.map((x,i)=>({...SeabraSkewers.orderFields(x),reference_id:String(i+1),image:x.img||'',name:x.name,kitchen_item:!!x.kitchenItem,beverage:!!x.beverage,description:[x.choices&&x.choices.length?'Opções: '+x.choices.join(', '):'',x.obs?'Obs.: '+x.obs:''].filter(Boolean).join(' | '),quantity:Math.max(1,Number(x.quantity||1)),unit_amount:Math.round(Number(x.unitPrice!=null?x.unitPrice:(Number(x.price||0)/Math.max(1,Number(x.quantity||1))))*100)})),
+    items:lines.map((x,i)=>({...SeabraSkewers.orderFields(x),reference_id:String(i+1),image:x.img||'',name:x.name,category:x.category||'',kitchen_item:!!x.kitchenItem,beverage:!!x.beverage,description:[x.choices&&x.choices.length?'Opções: '+x.choices.join(', '):'',x.obs?'Obs.: '+x.obs:''].filter(Boolean).join(' | '),quantity:Math.max(1,Number(x.quantity||1)),unit_amount:Math.round(Number(x.unitPrice!=null?x.unitPrice:(Number(x.price||0)/Math.max(1,Number(x.quantity||1))))*100)})),
     subtotal_cents:amounts.subtotal,
     freight_cents:amounts.fees,
     total_cents:amounts.total,
