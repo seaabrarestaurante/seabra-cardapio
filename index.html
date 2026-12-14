@@ -1072,7 +1072,7 @@ function seabraDestinationMetaForSubmit(destination,amount){
   const accessOrigin=checkoutHotelQr?'card-hotel':checkoutQrOrigin?(checkoutQrOrigin.type==='Mesa'?'qr-mesa':'qr-balcao'):'site-direto';
   const qrMeta=seabraQrCodeId?{qr_code:seabraQrCodeId,qr_access_id:seabraQrAccessId||seabraGetQrAccessId()}:{};
   const tableMeta=checkoutQrOrigin?.type==='Mesa'?{qr_table:checkoutQrOrigin.table,table_number:checkoutQrOrigin.table,table_label:`Mesa ${checkoutQrOrigin.table}`}:{};
-  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...tableMeta,...qrMeta,...(companyBillingKey?{company_menu_key:companyBillingKey}:{})}},amount);
+  return SeabraCheckout.destinationMeta({...destination,meta:{...(destination.meta||{}),from_menu:true,from_hotel_qr:checkoutHotelQr===true,access_origin:accessOrigin,...tableMeta,...qrMeta,...(companyBillingKey?{company_menu_key:companyBillingKey}:{})}},amount);
 }
 if(checkoutQrOrigin||checkoutHotelQr){
   const originLabel=document.createElement('p');
@@ -1304,7 +1304,11 @@ function skewerPhoto(id) {
   return {load, renderSection, orderFields, escapeHtml};
 })();
 
-function render(filter=''){menu.innerHTML='';cats.innerHTML='';Object.entries(data).forEach(([cat,items])=>{let show=items.filter(x=>isMenuAvailable(x[0])&&(x[0]+' '+x[2]).toLowerCase().includes(filter.toLowerCase()));if(show.length){let b=document.createElement('button');b.textContent=cat;b.onclick=()=>document.getElementById('s-'+cat.replace(/\W/g,'')).scrollIntoView({behavior:'smooth'});cats.appendChild(b);let s=document.createElement('section');s.className='section';s.id='s-'+cat.replace(/\W/g,'');s.innerHTML='<h2>'+cat+'</h2>';show.forEach(x=>{let d=document.createElement('div');d.className='item';d.innerHTML=(x[3]?`<img src="${firstImg(x[3])}" alt="${x[0]}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<div class="ph">SEABRA<br>RESTAURANTE</div>`)+`<div><h3>${x[0]}</h3><div class="desc">${x[2]}</div><div class="price">${x[1]?BRL(x[1]):'Consultar'}</div></div>`;d.onclick=()=>openItem(x);s.appendChild(d)});menu.appendChild(s)}if(cat==='Lanches')SeabraSkewers.renderSection(filter)});ensureMerceariaTab()}render();q.oninput=e=>render(e.target.value);
+function menuPhotoFocusClass(name){
+  const key=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  return key==='chapada diamantina'||key==='cuscuz com carneiro'?' menu-photo-focus':'';
+}
+function render(filter=''){menu.innerHTML='';cats.innerHTML='';Object.entries(data).forEach(([cat,items])=>{let show=items.filter(x=>isMenuAvailable(x[0])&&(x[0]+' '+x[2]).toLowerCase().includes(filter.toLowerCase()));if(show.length){let b=document.createElement('button');b.textContent=cat;b.onclick=()=>document.getElementById('s-'+cat.replace(/\W/g,'')).scrollIntoView({behavior:'smooth'});cats.appendChild(b);let s=document.createElement('section');s.className='section';s.id='s-'+cat.replace(/\W/g,'');s.innerHTML='<h2>'+cat+'</h2>';show.forEach(x=>{let d=document.createElement('div');d.className='item';d.innerHTML=(x[3]?`<img class="menu-photo${menuPhotoFocusClass(x[0])}" src="${firstImg(x[3])}" alt="${x[0]}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<div class="ph">SEABRA<br>RESTAURANTE</div>`)+`<div><h3>${x[0]}</h3><div class="desc">${x[2]}</div><div class="price">${x[1]?BRL(x[1]):'Consultar'}</div></div>`;d.onclick=()=>openItem(x);s.appendChild(d)});menu.appendChild(s)}if(cat==='Lanches')SeabraSkewers.renderSection(filter)});ensureMerceariaTab()}render();q.oninput=e=>render(e.target.value);
 function choiceButtons(name,values,onchange=''){
   return '<div class="choice-grid">'+values.map(a=>`<label class="choice-chip"><input type="radio" name="${name}" value="${a}" ${onchange?`onchange="${onchange}"`:''}><span>${a}</span></label>`).join('')+'</div>';
 }
@@ -2742,9 +2746,10 @@ async function loadSalesChampions(){
     if(!a.length){salesChampions.classList.remove('show');return}
     const medals=['🥇','🥈','🥉'];
     salesChampions.innerHTML='<div class="special-kicker">🏆 CAMPEÕES DE VENDA</div><div class="champions-grid">'+a.map((x,i)=>{
-      let img=firstImg(x.image||championDishImage(x.name||x.item_name||''));
+      const championName=String(x.name||x.item_name||'');
+      let img=championDishImage(championName)||firstImg(x.image||'');
       return `<div class="champion-card" onclick='openChampion(${JSON.stringify(String(x.name||x.item_name||'')).replace(/'/g,"&#39;")})'>
-        ${img?`<img class="champion-img" src="${img}" alt="${x.name||x.item_name||'Prato'}" onerror="this.style.display='none'">`:`<div class="champion-ph">🍽️</div>`}
+        ${img?`<img class="champion-img${menuPhotoFocusClass(championName)}" src="${img}" alt="${championName||'Prato'}" onerror="this.style.display='none'">`:`<div class="champion-ph">🍽️</div>`}
         <div class="champion-medal">${medals[i]||'🏅'} ${i+1}º</div>
         <div class="champion-name">${x.name||x.item_name||''}</div>
         <div class="small">Toque para pedir</div>
@@ -3133,6 +3138,7 @@ Promise.resolve().then(async()=>{
 .menu-paid-extras{padding:0 12px}
 @media(max-width:700px){.champions-grid{gap:6px}.champion-card{padding:6px}.champion-name{font-size:13px;overflow-wrap:anywhere}}
 .item img,.prodgallery img,.special-banner img,.champion-img,.champion-ph,#menu > .section:not(#s-espetinhos) > .item img{object-fit:contain;background:#fff;padding:6px}
+.menu-photo-focus{object-fit:cover!important;padding:0!important;background:#fff!important}
 .prodgallery img{height:auto;min-height:220px}
 #menu > #s-espetinhos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 16px}
 #menu > #s-espetinhos > h2{grid-column:1/-1;margin:0}
