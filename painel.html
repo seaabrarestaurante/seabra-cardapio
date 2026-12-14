@@ -3683,7 +3683,9 @@ function sendPersonWhatsApp(k){
 }
 
 function show(v){if(!['todos','cozinha','pedidos','caixa','gestao'].includes(v))v='todos';activeView=v;window.SeabraBebidas?.render();seabraRenderRoomNotices();localStorage.setItem('seabraActiveView',v);document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById(v).classList.add('active');document.querySelectorAll('.tabs .btn').forEach(x=>x.classList.remove('active'));document.getElementById({todos:'tabTodos',cozinha:'tabCozinha',pedidos:'tabPedidos',caixa:'tabCaixa',gestao:'tabGestao'}[v]).classList.add('active');if(v==='caixa')setTimeout(()=>toggleCounterCatalog(false),0);if(v==='gestao'){let p=localStorage.getItem('seabraMgmtPane')||'daily';showMgmtPane(p)}else renderAll()}
-let loadingOrders=false;async function loadOrders(){if(loadingOrders||document.hidden)return;loadingOrders=true;try{let d=await api('/staff-orders?include_cancelled=1'),fresh=d.orders||[],ids=new Set(fresh.filter(active).map(x=>x.order_key));if(lastIds.size&&[...ids].some(x=>!lastIds.has(x)))beep();lastIds=ids;orders=fresh;window.SeabraBebidas?.sync(fresh);renderAll();refreshCounterMergeOrders()}catch(e){console.error(e)}finally{loadingOrders=false}}
+function displayOrderItemName(item,index=0){const source=item&&typeof item==='object'?item:{},name=String(source.name||source.title||source.item_name||source.product_name||source.label||'').replace(/\s+/g,' ').trim();return name||`Item do pedido ${index+1}`}
+function normalizePanelOrder(order){if(!order||typeof order!=='object')return order;const items=Array.isArray(order.items)?order.items.map((item,index)=>({...item,name:displayOrderItemName(item,index)})):[];return{...order,customer_name:String(order.customer_name||'Cliente').trim()||'Cliente',items}}
+let loadingOrders=false;async function loadOrders(){if(loadingOrders||document.hidden)return;loadingOrders=true;try{let d=await api('/staff-orders?include_cancelled=1'),fresh=(d.orders||[]).map(normalizePanelOrder),ids=new Set(fresh.filter(active).map(x=>x.order_key));if(lastIds.size&&[...ids].some(x=>!lastIds.has(x)))beep();lastIds=ids;orders=fresh;window.SeabraBebidas?.sync(fresh);renderAll();refreshCounterMergeOrders()}catch(e){console.error(e)}finally{loadingOrders=false}}
 function refreshCounterMergeOrders(){let s=document.getElementById('counterMergeOrder');if(!s)return;let current=s.value,list=orders.filter(o=>active(o)&&!seabraScheduledPixRequired(o)&&Number(o.payment_paid_cents||0)<Number(o.total_cents||0));s.innerHTML='<option value="">Venda independente de balcão</option>'+list.map(o=>`<option value="${esc(o.order_key)}">${esc(g(o))} — ${esc(o.destination_details||o.customer_name||'Pedido')} — ${C(o.total_cents)}</option>`).join('');if(list.some(o=>o.order_key===current))s.value=current}
 function itemObs(i){let d=String(i.description||'');let m=d.match(/Obs\.:\s*(.*?)(?:\s*\||$)/i);return m?cleanKitchenChoiceText(m[1]):''}
 function cleanKitchenChoiceText(value){return String(value||'').replace(/\b(?:99|00)\)\s*/g,' ').replace(/\s{2,}/g,' ').replace(/\s+([,;])/g,'$1').replace(/([,;])\s*$/,'').trim()}
@@ -3798,7 +3800,9 @@ function kitchenImage(name,img){
   for(const x of m)if(n.includes(x[0]))return x[1];
   return '';
 }
-function isKitchenItem(i){if(typeof i.kitchen_item==='boolean')return i.kitchen_item;let n=String(i.name||'').toLowerCase(),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'];return !bev.some(x=>n.includes(x))&&!counter.some(x=>n.includes(x))}
+function kitchenCategory(i){return String(i?.category||i?.category_name||i?.product_category||i?.group||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+function isKitchenItem(i){const n=displayOrderItemName(i).toLowerCase(),category=kitchenCategory(i),bev=['água','agua','refrigerante','coca','pepsi','guaraná','guarana','suco','sumo','café','cafe','heineken','cerveja','energético','energetico','shake'],counter=['cocada','pé de moleque','pe de moleque','escova de dente','pasta de dente','carregador','cabo para iphone','cabo para samsung','bala'],nonKitchenCategories=['bebidas','cafes','mercearia','doces','limpeza pessoal','informatica','conveniencia'],kitchenCategories=['pratos executivos','cuscuz','omeletes','tapiocas','lanches','hamburgueres','espetinhos','extras','acompanhamentos'];if(nonKitchenCategories.includes(category)||bev.some(x=>n.includes(x))||counter.some(x=>n.includes(x)))return false;if(kitchenCategories.includes(category))return true;if(i&&i.kitchen_item===true)return true;if(i&&i.kitchen_item===false)return false;return true}
+function isLegacyCounterOnlyOrder(order){return order?.origin_type==='Balcao'&&order?.destination_meta?.from_menu!==true&&String(order.production_status||'').trim().toLowerCase()==='pronto'&&String(order.delivery_status||'').trim().toLowerCase()==='entregue'}
 
 function kitchenDestination(o){if(o.origin_type==='Mesa')return kitchenLocationNumber(o)||'Mesa';if(o.origin_type==='Retirada')return'Para levar';if(o.origin_type==='Quarto')return'Quarto de hotel';if(o.origin_type==='Entrega')return'Entrega';return o.origin_type||''}
 function orderTableNumber(order){
@@ -3810,8 +3814,10 @@ function orderTableNumber(order){
 }
 function kitchenLocationNumber(o){if(o.origin_type==='Mesa'){const table=orderTableNumber(o);if(table)return'Mesa '+table;const details=String(o.destination_details||'');const label=String(o.destination_meta?.table_label||o.destination_meta?.table||'');return /^mesa livre$/i.test(label)||/\bmesa livre\b/i.test(details)?'Mesa Livre':''}if(o.origin_type==='Quarto'){let m=o.destination_meta||{};return m.apartment?'Quarto '+m.apartment:(m.room?'Quarto '+m.room:(o.origin_number?'Quarto '+o.origin_number:''))}return''}
 function pendingKitchenItems(order){
-  if(!active(order)||seabraScheduledPixPending(order)||(order.origin_type==='Balcao'&&order.destination_meta?.from_menu!==true)||String(order.production_status||'').trim().toLowerCase()==='pronto')return [];
-  return (order.items||[]).filter(item=>isKitchenItem(item)&&String(item.production_status||'').trim().toLowerCase()!=='pronto');
+  if(!active(order)||seabraScheduledPixPending(order)||isLegacyCounterOnlyOrder(order))return [];
+  const items=Array.isArray(order.items)?order.items:[],hasItemStatuses=items.some(item=>Object.prototype.hasOwnProperty.call(item,'production_status'));
+  if(String(order.production_status||'').trim().toLowerCase()==='pronto'&&!hasItemStatuses)return [];
+  return items.filter(item=>isKitchenItem(item)&&String(item.production_status||'').trim().toLowerCase()!=='pronto');
 }
 function hasPendingKitchenItems(order){return pendingKitchenItems(order).length>0}
 function orderHasDrink(o){return (o.items||[]).some(i=>!isKitchenItem(i))}
@@ -4263,9 +4269,9 @@ function renderKitchenDish({order,item,elapsed,destination,hasDrink,schedule,fir
   return `<div class="kphoto-card kitchen-plate ${extraItem?'kitchen-extra-card ':''}${delayClass}" data-order-key="${esc(order.order_key)}" data-kitchen-group="${group}" data-kitchen-join="${join}"${multiplePlates ? ' data-kitchen-multi' : ''}>
     <div class="kplate-context"><strong>${g(order)}</strong>${priorityDestination ? '' : `<span>${esc(destination)}</span>`}</div>
     ${priorityDestination ? `<div class="kplate-destino-prioritario"><span aria-hidden="true">${order.origin_type==='Quarto'?'🛏️':'🛍️'}</span><span>${esc(destination)}</span></div>` : ''}
-    <div class="kplate-picture">${skewerPhoto || (photo?`<img src="${esc(photo)}" alt="${esc(item.name)}">`:'<div class="kphoto-placeholder">🍽️</div>')}</div>
+    <div class="kplate-picture">${skewerPhoto || (photo?`<img src="${esc(photo)}" alt="${esc(displayOrderItemName(item,itemIndex))}">`:'<div class="kphoto-placeholder">🍽️</div>')}</div>
     ${extraItem?'<div class="kextra-badge">ADICIONAL / EXTRA — preparar separado</div>':''}
-    <div class="kphoto-name">${quantity>1?quantity+'× ':''}${esc(item.name)}</div>
+    <div class="kphoto-name">${quantity>1?quantity+'× ':''}${esc(displayOrderItemName(item,itemIndex))}</div>
     ${parmegiana?`<div class="kplate-protein" data-protein="${esc(parmegiana.label)}"><span>PROTEÍNA</span><strong>${esc(parmegiana.label||'Confirmar escolha')}</strong></div>`:''}
     ${schedule?seabraScheduleKitchenTiming(order,schedule):`<div class="kplate-estimate">${elapsed} min de espera · prazo ~${estimate} min</div>`}
     ${order.origin_type==='Quarto'?'':seabraSchedulePrepButton(order,schedule,first)}
@@ -4738,7 +4744,7 @@ function renderCash(){
     let used=paidQtyByIndex(o);
     let itemSummary=(o.items||[]).map(function(i,ix){
        let qty=Number(i.quantity||1),paid=Number(used[ix]||0),pending=Math.max(0,qty-paid),unit=Number(i.unit_amount||0),obs=itemObs(i),choices=itemChoices(i);
-      return '<div class="pending-item-line"><div><div class="pending-item-name">'+qty+'x '+esc(i.name)+'</div>'
+      return '<div class="pending-item-line"><div><div class="pending-item-name">'+qty+'x '+esc(displayOrderItemName(i,ix))+'</div>'
         +(paid?'<div class="paid-part">'+paid+' unidade(s) já paga(s) • '+pending+' pendente(s)</div>':'')
          +(i.skewer?.sides?.length?'<div class="pending-item-obs">Acompanhamentos: '+esc(i.skewer.sides.join(', '))+'</div>':'')
          +(choices?'<div class="pending-item-obs">Opções: '+esc(choices)+'</div>':'')
@@ -4752,7 +4758,8 @@ function renderCash(){
     let itemCount=(o.items||[]).reduce((n,i)=>n+Number(i.quantity||1),0);
     return {order:o, html:'<div class="pending-card">'
       +'<div class="pending-top"><div><div class="pending-code">'+g(o)+'</div><div class="pending-meta">Início: '+esc(((o.created_at_local||'').slice(0,5)||'—'))+' <span>•</span> '+itemCount+' '+(itemCount===1?'item':'itens')+'</div></div><div class="pending-time">'+C(o.total_cents)+'</div></div>'
-      +'<div class="pending-dest">'+cashOriginIcon(o)+' <span>'+esc(o.destination_details||o.customer_name||o.origin_type||'Pedido')+'</span></div>'
+      +'<div class="pending-dest">'+cashOriginIcon(o)+' <span>'+esc(o.destination_details||o.origin_type||'Pedido')+'</span></div>'
+      +'<div class="pending-customer">Cliente: '+esc(o.customer_name||'Cliente')+(o.customer_phone?' • WhatsApp: '+esc(o.customer_phone):'')+'</div>'
       +seabraScheduleBadge(o,seabraScheduleInfo(o))
       +(o.room_production_released_at_utc ? seabraRoomProductionControls(o) : '')
       +cashOrderSelectionField(o)
@@ -5771,7 +5778,7 @@ function setCashQueueView(showHistory){
     const date=document.getElementById('cash123HistoryDay');
     date.max=nowISO();
     if(!date.value)date.value=nowISO();
-    void cash123LoadHistory();
+    renderCashGroupHistory();
   }
 }
 function cashGroupDate(value){
