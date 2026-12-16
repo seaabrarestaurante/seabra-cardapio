@@ -1,6 +1,7 @@
 import {B,c,corsOrigin,J,key,pad,PRIMARY_ORIGIN,t} from "./src/shared/http.js";
 import {DESTINATIONS as O,PAGBANK_API as P} from "./src/config/restaurant.js";
 import {billingCnpj,billingCnpjDisplay,billingKey} from "./src/domains/billing/helpers.js";
+// Publicação de correção: preservar os itens dos pedidos no D1 e nas telas internas.
 const A=[PRIMARY_ORIGIN];
 let INIT_STAGE="idle";
 
