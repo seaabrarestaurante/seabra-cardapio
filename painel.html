@@ -3746,7 +3746,7 @@ function renderOps(){
   </div>`).join('')||'<div class="card">Sem pedidos.</div>'
 }
 function kitchenImage(name,img){
-  if(img && typeof img==='string')return img;
+  const overrideName=Object.keys(menuImagesOverrides||{}).find(key=>kitchenNormalize(key)===kitchenNormalize(name));const overrideImage=overrideName?menuImagesOverrides[overrideName]:'';if(overrideImage && typeof overrideImage==='string')return overrideImage;if(img && typeof img==='string')return img;
   let n=String(name||'').toLowerCase();
   const m=[
     ['filezinhos','img_002_f47e984ca15c19a0.png'],
