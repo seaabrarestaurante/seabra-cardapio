@@ -3713,11 +3713,13 @@ function hasPendingPayment(order){
   return active(order)&&(seabraScheduledPixPending(order)||!cash123Settled(order));
 }
 function renderAll(){
-  const activeOrders=orders.filter(active);
+  const today=nowISO();
+  const todayOrders=orders.filter(o=>String(o.day||'')===today);
+  const activeOrders=todayOrders.filter(active);
   mTotal.textContent=activeOrders.length;
-  mPrep.textContent=orders.filter(hasPendingKitchenItems).length;
-  mPay.textContent=orders.filter(hasPendingPayment).length;
-  mCancel.textContent=orders.length-activeOrders.length;
+  mPrep.textContent=todayOrders.filter(hasPendingKitchenItems).length;
+  mPay.textContent=todayOrders.filter(hasPendingPayment).length;
+  mCancel.textContent=todayOrders.length-activeOrders.length;
   seabraRenderKitchenRoomReleases();
   seabraRenderRoomNotices();
   for(const [elementId,render] of [['orders',renderOps],['kitchen',renderKitchen],['cashOrders',renderCash],...(typeof renderPedidos==='function'?[['pedidosList',renderPedidos]]:[])]){
@@ -3735,7 +3737,8 @@ function stateLabel(o){
 function renderOps(){
   ordersEl=document.getElementById('orders');
   let rank=o=>(o.record_state||'active')==='active'?0:(o.record_state==='inactive'?1:2);
-  let sorted=orders.slice().sort((a,b)=>rank(a)-rank(b)||Number(a.general_number||0)-Number(b.general_number||0));
+  let today=nowISO();
+  let sorted=orders.filter(o=>String(o.day||'')===today).slice().sort((a,b)=>rank(a)-rank(b)||Number(a.general_number||0)-Number(b.general_number||0));
   ordersEl.innerHTML=sorted.map(o=>`<div class="order">
     <div class="order-head"><div><div class="order-code">${g(o)} ${stateLabel(o)?'— '+stateLabel(o):''}</div><div class="dest">${esc(kitchenDestination(o))}</div><div class="muted">${esc(o.created_at_local)} • ${esc(o.customer_name)} ${o.customer_phone?'• '+esc(o.customer_phone):''}</div></div><div class="total">${C(o.total_cents)}</div></div>
     ${seabraScheduledPixPending(o)?seabraScheduleBadge(o,seabraScheduleInfo(o)):""}
@@ -3746,7 +3749,7 @@ function renderOps(){
   </div>`).join('')||'<div class="card">Sem pedidos.</div>'
 }
 function kitchenImage(name,img){
-  const overrideName=Object.keys(menuImagesOverrides||{}).find(key=>kitchenNormalize(key)===kitchenNormalize(name));const overrideImage=overrideName?menuImagesOverrides[overrideName]:'';if(overrideImage && typeof overrideImage==='string')return overrideImage;if(img && typeof img==='string')return img;
+  if(img && typeof img==='string')return img;
   let n=String(name||'').toLowerCase();
   const m=[
     ['filezinhos','img_002_f47e984ca15c19a0.png'],
@@ -6224,7 +6227,7 @@ async function handleMenuImageFile(input,index){
   try{menuImageDrafts[item[1]]=await prepareMenuImage(input.files[0]);renderMenuImages();menuImageStatus('Foto pronta. Clique em Salvar foto.')}catch(error){if(status)status.textContent=error.message;menuImageStatus(error.message,true)}finally{input.value=''}
 }
 async function loadMenuImages(){
-  try{const data=await api('/menu-images');menuImagesOverrides=data.images&&typeof data.images==='object'?data.images:{};renderMenuImages();if(typeof renderKitchen==='function')renderKitchen()}catch(error){menuImageStatus('Não foi possível carregar as fotos dos produtos.',true)}
+  try{const data=await api('/menu-images');menuImagesOverrides=data.images&&typeof data.images==='object'?data.images:{};renderMenuImages()}catch(error){menuImageStatus('Não foi possível carregar as fotos dos produtos.',true)}
 }
 async function saveMenuImage(index){
   const item=MENU_IMAGE_CATALOG[index],image=menuImageDrafts[item?.[1]];if(!item)return;if(!image)return menuImageStatus('Escolha uma foto antes de salvar.',true);
@@ -6777,7 +6780,7 @@ function abcReportRows(metric){const d=managementAnalyticsData||{},items=Object.
    return seabraStockOutOriginalExportExcel()
  };
 function exportExcel(){const type=document.getElementById('reportExportType')?.value||'daily',period=startDate.value+'_a_'+endDate.value;if(type==='daily'){const rows=dailyViewOrders||[],shift=dailyShiftLabel(dailyShiftView);return downloadCsv('Seabra_Relatorio_'+shift.replace(/\s+/g,'_')+'_'+period+'.csv',['Data','Pedido','Turno','Origem','Cliente','Valor vendido','CMV da cortesia','CMV dos espetinhos vendidos','Clima','Temperatura'],rows.map(o=>[o.day,g(o),shift,o.origin_type,o.customer_name,(cash123SalesCents(o)/100).toFixed(2),(Number(o.complimentary_cost_cents||0)/100).toFixed(2),(skewerOrderCost(o)/100).toFixed(2),(o.weather||{}).condition||'',(o.weather||{}).temperature??'']))}const orders=reportOrders||[];if(type==='abc_revenue'||type==='abc_profit')return downloadCsv('Seabra_Curva_ABC_'+(type==='abc_profit'?'lucro':'faturamento')+'_'+period+'.csv',['Produto','Valor','Participação','Acumulado','Classe'],abcReportRows(type==='abc_profit'?'profit':'revenue'));if(type==='payments'){const rows=[];orders.forEach(o=>reportPaymentRows(o).forEach(r=>rows.push(r)));return downloadCsv('Seabra_Pagamentos_'+period+'.csv',['Pedido','Data do pedido','Forma de pagamento','Valor','Data do recebimento','Classificação','Empresa','Empregado','Status'],rows)}if(type==='billing'){const rows=orders.filter(o=>o.billing_status&&o.billing_status!=='nao_faturado').map(o=>{const totalCents=Number(o.total_cents||cash123SalesCents(o)),receivedCents=Number(o.billing_received_cents||0),balanceCents=o.billing_balance_cents==null?totalCents-receivedCents:Number(o.billing_balance_cents);return [g(o),o.day||o.created_at_utc||'',o.billing_company_name||'',o.billing_company_cnpj||'',o.billing_employee_name||'',(totalCents/100).toFixed(2),(receivedCents/100).toFixed(2),(balanceCents/100).toFixed(2),o.billing_status||'',reportItemsLabel(o)]});return downloadCsv('Seabra_Faturamento_Receber_'+period+'.csv',['Pedido','Data','Empresa','CNPJ','Empregado','Total','Recebido','Saldo','Status','Itens'],rows)}return downloadCsv('Seabra_Pedidos_Completos_'+period+'.csv',['Pedido','Data','Cliente','Telefone','Origem','Destino','Valor','Pagamento','Status','Itens','Observações','Dados completos'],orders.map(o=>[g(o),o.day||o.created_at_utc||'',o.customer_name||'',o.customer_phone||'',o.origin_type||'',o.destination_name||o.destination_details||'',(cash123SalesCents(o)/100).toFixed(2),o.payment_method||'',o.payment_status||'',reportItemsLabel(o),o.notes||'',JSON.stringify(o)]))}
-function refreshCurrent(){activeView==='gestao'?showMgmtPane(localStorage.getItem('seabraMgmtPane')||'daily'):loadOrders()}startDate.value=nowISO();endDate.value=nowISO();initSeabraDesignSystem();loadDailyShiftSettings();loadOrders();loadCashItems();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadFiscalSettings();loadProductCosts();loadMenuImages();costMonth.value=monthNow();loadOperatingCosts();renderHolidayAlerts();renderCounterCart();initMarket();loadTechnicalRecipes();peopleShift=localStorage.getItem('seabraPeopleShift')||'Almoço';calcRestaurantSimulator();setTimeout(()=>{setPeopleShift(peopleShift);show(localStorage.getItem('seabraActiveView')||'todos')},0);setInterval(()=>{if(activeView==='cozinha')renderKitchen()},30000);setInterval(()=>{if(activeView==='gestao'&&localStorage.getItem('seabraMgmtPane')==='business'){if(startDate)startDate.value='2026-10-01';if(endDate)endDate.value=nowISO();loadReports()}},60000);setInterval(checkKitchenAlarms,30000);
+function refreshCurrent(){activeView==='gestao'?showMgmtPane(localStorage.getItem('seabraMgmtPane')||'daily'):loadOrders()}startDate.value=nowISO();endDate.value=nowISO();initSeabraDesignSystem();loadDailyShiftSettings();loadOrders();loadCashItems();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadFiscalSettings();loadProductCosts();costMonth.value=monthNow();loadOperatingCosts();renderHolidayAlerts();renderCounterCart();initMarket();loadTechnicalRecipes();peopleShift=localStorage.getItem('seabraPeopleShift')||'Almoço';calcRestaurantSimulator();setTimeout(()=>{setPeopleShift(peopleShift);show(localStorage.getItem('seabraActiveView')||'todos')},0);setInterval(()=>{if(activeView==='cozinha')renderKitchen()},30000);setInterval(()=>{if(activeView==='gestao'&&localStorage.getItem('seabraMgmtPane')==='business'){if(startDate)startDate.value='2026-10-01';if(endDate)endDate.value=nowISO();loadReports()}},60000);setInterval(checkKitchenAlarms,30000);
 setInterval(loadOrders,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOrders()});
 </script><script data-seabra-module="f111-calendar-panel">
 (function (scope) {
