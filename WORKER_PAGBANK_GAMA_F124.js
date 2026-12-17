@@ -1,6 +1,7 @@
 import {B,c,corsOrigin,J,key,pad,PRIMARY_ORIGIN,t} from "./src/shared/http.js";
 import {DESTINATIONS as O,PAGBANK_API as P} from "./src/config/restaurant.js";
 import {billingCnpj,billingCnpjDisplay,billingKey} from "./src/domains/billing/helpers.js";
+// Publicação de correção: preservar os itens dos pedidos no D1 e nas telas internas.
 const A=[PRIMARY_ORIGIN];
 let INIT_STAGE="idle";
 
@@ -256,7 +257,8 @@ async function marketPurchaseWithItems(db,r){
 }
 function safeNum(v,d=0){let n=Number(v);return Number.isFinite(n)?n:d}
 function orderItemName(item,index=0){const source=item&&typeof item==='object'?item:{},name=t(source.name||source.title||source.item_name||source.product_name||source.label||'',120).trim();return name||`Item do pedido ${index+1}`}
-function normalizeOrderItem(item,index=0){const source=Array.isArray(item)?{name:item[0],unit_amount:item[1],description:item[2],image:item[3],kitchen_item:item[4],category:item[5]}:(item&&typeof item==='object'?item:{});return{...source,name:orderItemName(source,index)}}
+function safeOrderImage(value){const image=String(Array.isArray(value)?value[0]:(value||'')).trim();if(!image||/^data:/i.test(image)||image.length>300)return'';return image.slice(0,300)}
+function normalizeOrderItem(item,index=0){const source=Array.isArray(item)?{name:item[0],unit_amount:item[1],description:item[2],image:item[3],kitchen_item:item[4],category:item[5]}:(item&&typeof item==='object'?item:{});return{...source,name:orderItemName(source,index),image:safeOrderImage(source.image||source.img||source.image_url)}}
 function normalizeOrderItems(value){const list=Array.isArray(value)?value:(Array.isArray(value?.items)?value.items:(Array.isArray(value?.lines)?value.lines:[]));return list.map((item,index)=>normalizeOrderItem(item,index))}
 function row(x){const {scheduled_request_id,scheduled_request_hash,...visible}=x;return{...visible,room_production_release_required:roomNeedsRelease(x),delivery_items:deliveryItemsFromJson(x.delivery_items_json),items:normalizeOrderItems(parse(x.items_json)),destination_meta:parse(x.destination_meta_json||"{}"),weather:parse(x.weather_json||"{}"),fiscal:parse(x.fiscal_json||"{}"),payment_allocations:parse(x.payment_allocations_json||"[]"),payment_paid_cents:Number(x.payment_paid_cents||0)}}
 const PAYMENT_GROUP_ID=/^[a-z0-9_-]{16,80}$/i;
@@ -433,6 +435,115 @@ async function f123CashCatalog(db) {
     }
   }
   return entries.concat(f124SkewerProducts((await f124ReadSkewerSettings(db)).settings));
+}
+
+// Catálogo usado pelo lançamento retroativo. Ele inclui o cardápio completo e
+// os itens cadastrados no Caixa (por exemplo, Pé de moleque), mas nunca aceita
+// preço enviado pelo navegador: o preço sempre vem da configuração atual.
+async function f124RetroactiveCatalog(db) {
+  const items = await f123CashCatalog(db);
+  const existing = new Set(items.map(item => String(item.id)));
+  const cash = await db.prepare("SELECT item_key,name,category,price_cents,active,public_active FROM cash_items WHERE active=1 ORDER BY category,name").all();
+  for (const item of (cash.results || [])) {
+    const id = 'cash:' + String(item.item_key || item.name);
+    if (existing.has(id) || items.some(entry => entry.name === item.name)) continue;
+    items.push({id,name:item.name,category:'Caixa — '+(item.category || 'Outros'),price_cents:Math.max(0,Number(item.price_cents || 0)),image:'',description:'Item cadastrado no Caixa.',kind:'',options:[],kitchen_item:false,source:'cash'});
+  }
+  return items;
+}
+
+function f124RetroactiveLocalUtc(day, time) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || '')) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || ''))) {
+    throw paymentError('Informe a data e o horário retroativo no formato correto.', 400);
+  }
+  const [year, month, date] = String(day).split('-').map(Number);
+  const [hour, minute] = String(time).split(':').map(Number);
+  const localDay = new Date(Date.UTC(year, month - 1, date, 0, 0, 0));
+  const candidate = new Date(Date.UTC(year, month - 1, date, hour + 3, minute, 0));
+  if (!Number.isFinite(localDay.valueOf()) || localDay.toISOString().slice(0, 10) !== String(day) || !Number.isFinite(candidate.valueOf())) {
+    throw paymentError('Informe uma data retroativa válida.', 400);
+  }
+  if (String(day) > B().day) throw paymentError('A data do lançamento não pode ser futura.', 400);
+  return candidate.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+async function f124RetroactiveCompanies(db) {
+  const companies = await db.prepare("SELECT * FROM billing_companies WHERE active=1 ORDER BY name").all();
+  const employees = await db.prepare("SELECT * FROM billing_employees WHERE active=1 ORDER BY name").all();
+  const byCompany = new Map();
+  for (const employee of (employees.results || [])) {
+    const list = byCompany.get(employee.company_key) || [];
+    list.push({employee_key:employee.employee_key,name:employee.name,code:employee.code});
+    byCompany.set(employee.company_key, list);
+  }
+  return (companies.results || []).map(company => ({
+    company_key:company.company_key,name:company.name,cnpj:company.cnpj,code:company.code,
+    employees:byCompany.get(company.company_key) || []
+  }));
+}
+
+async function f124RetroactiveCreate(env, body) {
+  await ensureOrdersSchema(env);
+  await ensureCashSchema(env);
+  await ensureBillingSchema(env);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw paymentError('Dados do lançamento retroativo inválidos.', 400);
+  const day = t(body.day || '', 10).trim();
+  const time = t(body.time || '', 5).trim();
+  const createdAtUtc = f124RetroactiveLocalUtc(day, time);
+  const type = t(body.destination_type || 'Mesa', 20).trim();
+  const destination = O[type];
+  if (!destination) throw paymentError('Escolha uma origem válida para o pedido.', 400);
+  const destinationNumber = Math.max(0, Math.floor(Number(body.destination_number || 0)));
+  const destinationDetails = t(body.destination_details || (destinationNumber ? `${destination[2]} ${destinationNumber}` : destination[2]), 800).trim();
+  const customerName = t(body.customer_name || 'Lançamento retroativo', 120).trim() || 'Lançamento retroativo';
+  const responsibleName = t(body.responsible_name || '', 120).trim();
+  if (responsibleName.length < 2) throw paymentError('Informe o responsável pelo lançamento.', 400);
+  const reason = t(body.reason || 'Lançamento retroativo', 500).trim();
+  if (reason.length < 3) throw paymentError('Informe o motivo do lançamento.', 400);
+  const method = t(body.payment_method || 'Crédito', 80).trim() || 'Crédito';
+  const itemsInput = Array.isArray(body.items) ? body.items : [];
+  if (!itemsInput.length || itemsInput.length > 40) throw paymentError('Adicione de 1 a 40 itens ao pedido.', 400);
+  const catalog = await f124RetroactiveCatalog(env.ORDER_DB);
+  const items = f123CashMenuItems(catalog, {edit_count:0}, itemsInput);
+  if (!items.length) throw paymentError('Adicione pelo menos um item ao pedido.', 400);
+  const subtotal = items.reduce((sum, item) => sum + Math.max(0, Number(item.unit_amount || 0)) * Math.max(1, Number(item.quantity || 1)), 0);
+  if (!Number.isSafeInteger(subtotal) || subtotal < 0) throw paymentError('O total do pedido é inválido.', 400);
+  const billing = f123CashMethodKey(method) === 'faturamento';
+  let company = null, employee = null;
+  if (billing) {
+    const companyKey = t(body.billing_company_key || '', 120).trim();
+    const employeeKey = t(body.billing_employee_key || '', 120).trim();
+    company = await env.ORDER_DB.prepare("SELECT * FROM billing_companies WHERE company_key=? AND active=1").bind(companyKey).first();
+    employee = await env.ORDER_DB.prepare("SELECT * FROM billing_employees WHERE employee_key=? AND company_key=? AND active=1").bind(employeeKey, companyKey).first();
+    if (!company || !employee) throw paymentError('Selecione a empresa e o empregado do faturamento.', 400);
+  }
+  const counterDay = day;
+  await env.ORDER_DB.prepare("INSERT OR IGNORE INTO order_counters(day,global_seq,mesa_seq,quarto_seq,retirada_seq,entrega_seq,balcao_seq) VALUES(?,0,0,0,0,0,0)").bind(counterDay).run();
+  await env.ORDER_DB.prepare("UPDATE order_counters SET global_seq=global_seq+1," + destination[0] + "=" + destination[0] + "+1 WHERE day=?").bind(counterDay).run();
+  const sequence = await env.ORDER_DB.prepare("SELECT global_seq," + destination[0] + " AS origin_number FROM order_counters WHERE day=?").bind(counterDay).first();
+  const generalNumber = Number(sequence?.global_seq || 0);
+  const originNumber = Number(sequence?.origin_number || 0);
+  if (!generalNumber) throw paymentError('Não foi possível gerar o número do pedido retroativo.', 500);
+  const orderKey = key(counterDay, generalNumber);
+  const meta = {type,retroactive:true,retroactive_responsible:responsibleName,retroactive_reason:reason};
+  if (destinationNumber) meta.table_number = destinationNumber;
+  const trackingToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+  const billingStatus = billing ? 'aberto' : 'nao_faturado';
+  const write = await env.ORDER_DB.prepare(`INSERT INTO orders(
+    order_key,day,general_number,origin_number,origin_type,origin_code,created_at_local,created_at_utc,
+    customer_name,customer_phone,destination_details,destination_meta_json,weather_json,items_json,
+    subtotal_cents,freight_cents,total_cents,payment_method,fiscal_requested,fiscal_status,fiscal_json,
+    production_status,payment_status,delivery_status,pagbank_checkout_id,record_state,
+    scheduled_day,scheduled_time,room_production_release_required,scheduled_pix_required,tracking_token,
+    billing_company_key,billing_company_name,billing_company_cnpj,billing_employee_key,billing_employee_name,billing_employee_code,
+    billing_status,billing_received_cents,billing_total_cents,billing_discount_cents,billing_pricing_mode,billing_policy_snapshot_json
+  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'nao_solicitada','{}','aguardando','pendente','aguardando',NULL,'active',NULL,NULL,0,0,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(orderKey,counterDay,generalNumber,originNumber,type,destination[1],time,createdAtUtc,customerName,t(body.customer_phone || '', 80),destinationDetails,JSON.stringify(meta),'{}',JSON.stringify(items).slice(0,100000),subtotal,0,subtotal,method,trackingToken,
+      billing ? company.company_key : '',billing ? company.name : '',billing ? company.cnpj : '',billing ? employee.employee_key : '',billing ? employee.name : '',billing ? employee.code : '',billingStatus,0,billing ? subtotal : null,0,'none','{}').run();
+  if (!write?.meta?.changes) throw paymentError('Não foi possível gravar o lançamento retroativo.', 500);
+  await snapshotCosts(env, orderKey, items);
+  const saved = await env.ORDER_DB.prepare("SELECT * FROM orders WHERE order_key=?").bind(orderKey).first();
+  return row(saved);
 }
 
 function f123CashMenuChoices(product, input) {
@@ -5145,6 +5256,17 @@ if(u.pathname==="/"&&q.method==="GET")return J({ok:true,servico:"Seabra Restaura
    let saved=await I(e,b);if(ctx&&ctx.waitUntil)ctx.waitUntil(snapshotCosts(e,saved.k,Array.isArray(b.items)?b.items:[]));const whatsappStartRef=await createWhatsappOrderThread(e,saved.k);deferWhatsappOrder(ctx,e,saved.k,[],u.origin,payer);const savedOrder=await e.ORDER_DB.prepare("SELECT tracking_token FROM orders WHERE order_key=?").bind(saved.k).first();return J({ok:true,...identity,order_key:saved.k,tracking_token:savedOrder?.tracking_token||'',whatsapp_start_ref:whatsappStartRef,scheduled_for:admission.schedule||null},200,h)
   }
   if(u.pathname==="/orders"&&q.method==="POST"){const b=await q.json();if(b.scheduled_for!=null)return scheduledPixInvalid("Finalize pedidos agendados pelo Pix no cardápio.",h);await f128ValidateJuicePricing(e.ORDER_DB,b);await f124ResolveSkewerOrder(e.ORDER_DB,b);let r=await I(e,b);return J({ok:true,order_key:r.k},200,h)}
+ if(u.pathname==="/staff-orders/retroactive-catalog"&&q.method==="GET"){
+   await ensureCashSchema(e);await ensureBillingSchema(e);
+   const items=await f124RetroactiveCatalog(e.ORDER_DB),companies=await f124RetroactiveCompanies(e.ORDER_DB);
+   return J({ok:true,items:items.map(item=>({id:item.id,name:item.name,category:item.category,price_cents:item.price_cents,image:item.image||'',kind:item.kind||'',options:item.options||[],variants:item.variants||{},flavors:item.flavors||[],milk_fee_cents:Number(item.milk_fee_cents||0),kitchen_item:item.kitchen_item!==false})),companies},200,h);
+ }
+ if(u.pathname==="/staff-orders/retroactive"&&q.method==="POST"){
+   try{
+     const body=await q.json().catch(()=>null),order=await f124RetroactiveCreate(e,body);
+     return J({ok:true,order},200,h);
+   }catch(error){if(error?.paymentStatus)return J({ok:false,erro:error.message},error.paymentStatus,h);throw error}
+ }
  if(u.pathname==="/staff-orders"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),d=u.searchParams.get("day")||B().day,inc=u.searchParams.get("include_cancelled")==="1",w=inc?"1=1":"COALESCE(record_state,'active')='active'",st=s&&en?e.ORDER_DB.prepare("SELECT * FROM orders WHERE day BETWEEN ? AND ? AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(s,en):e.ORDER_DB.prepare("SELECT * FROM orders WHERE (day=? OR (?=0 AND COALESCE(record_state,'active')='active' AND (COALESCE(payment_status,'') NOT IN ('pago','gratuito') OR COALESCE(payment_paid_cents,0)<COALESCE(total_cents,0)))) AND "+w+" ORDER BY day,general_number LIMIT 10000").bind(d,Number(u.searchParams.has("day"))),r=await st.all();return J({ok:true,orders:await withRoomWhatsappStatus(e,await staffOrdersWithWhatsappReceipts(e,await staffOrdersWithPixReview(e,r.results||[])))},200,h)}
  if(u.pathname==="/staff-archive"&&q.method==="GET"){let s=u.searchParams.get("start"),en=u.searchParams.get("end"),ac=u.searchParams.get("action"),w=["1=1"],b=[];if(s&&en){w.push("o.day BETWEEN ? AND ?");b.push(s,en)}if(ac){w.push("a.action=?");b.push(ac)}let r=await e.ORDER_DB.prepare("SELECT a.* FROM order_archive a JOIN orders o ON o.order_key=a.order_key WHERE "+w.join(" AND ")+" ORDER BY archived_at_utc DESC LIMIT 10000").bind(...b).all();return J({ok:true,archive:(r.results||[]).map(a=>{let s={};try{s=JSON.parse(a.snapshot_json)}catch{}return{...s,archive_action:a.action,archive_responsible_name:a.responsible_name,archive_reason:a.reason,archived_at_utc:a.archived_at_utc,archived_original:true}})},200,h)}
 
