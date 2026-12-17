@@ -537,8 +537,8 @@ async function f124RetroactiveCreate(env, body) {
     scheduled_day,scheduled_time,room_production_release_required,scheduled_pix_required,tracking_token,
     billing_company_key,billing_company_name,billing_company_cnpj,billing_employee_key,billing_employee_name,billing_employee_code,
     billing_status,billing_received_cents,billing_total_cents,billing_discount_cents,billing_pricing_mode,billing_policy_snapshot_json
-  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'nao_solicitada','{}','aguardando','pendente','aguardando',NULL,'active',NULL,NULL,0,0,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(orderKey,counterDay,generalNumber,originNumber,type,destination[1],time,createdAtUtc,customerName,t(body.customer_phone || '', 80),destinationDetails,JSON.stringify(meta),'{}',JSON.stringify(items).slice(0,100000),subtotal,0,subtotal,method,trackingToken,
+  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(orderKey,counterDay,generalNumber,originNumber,type,destination[1],time,createdAtUtc,customerName,t(body.customer_phone || '', 80),destinationDetails,JSON.stringify(meta),'{}',JSON.stringify(items).slice(0,100000),subtotal,0,subtotal,method,0,'nao_solicitada','{}','aguardando','pendente','aguardando',null,'active',null,null,0,0,trackingToken,
       billing ? company.company_key : '',billing ? company.name : '',billing ? company.cnpj : '',billing ? employee.employee_key : '',billing ? employee.name : '',billing ? employee.code : '',billingStatus,0,billing ? subtotal : null,0,'none','{}').run();
   if (!write?.meta?.changes) throw paymentError('Não foi possível gravar o lançamento retroativo.', 500);
   await snapshotCosts(env, orderKey, items);
