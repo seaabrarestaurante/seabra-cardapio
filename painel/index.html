@@ -3713,11 +3713,13 @@ function hasPendingPayment(order){
   return active(order)&&(seabraScheduledPixPending(order)||!cash123Settled(order));
 }
 function renderAll(){
-  const activeOrders=orders.filter(active);
+  const today=nowISO();
+  const todayOrders=orders.filter(o=>String(o.day||'')===today);
+  const activeOrders=todayOrders.filter(active);
   mTotal.textContent=activeOrders.length;
-  mPrep.textContent=orders.filter(hasPendingKitchenItems).length;
-  mPay.textContent=orders.filter(hasPendingPayment).length;
-  mCancel.textContent=orders.length-activeOrders.length;
+  mPrep.textContent=todayOrders.filter(hasPendingKitchenItems).length;
+  mPay.textContent=todayOrders.filter(hasPendingPayment).length;
+  mCancel.textContent=todayOrders.length-activeOrders.length;
   seabraRenderKitchenRoomReleases();
   seabraRenderRoomNotices();
   for(const [elementId,render] of [['orders',renderOps],['kitchen',renderKitchen],['cashOrders',renderCash],...(typeof renderPedidos==='function'?[['pedidosList',renderPedidos]]:[])]){
@@ -3735,7 +3737,8 @@ function stateLabel(o){
 function renderOps(){
   ordersEl=document.getElementById('orders');
   let rank=o=>(o.record_state||'active')==='active'?0:(o.record_state==='inactive'?1:2);
-  let sorted=orders.slice().sort((a,b)=>rank(a)-rank(b)||Number(a.general_number||0)-Number(b.general_number||0));
+  let today=nowISO();
+  let sorted=orders.filter(o=>String(o.day||'')===today).slice().sort((a,b)=>rank(a)-rank(b)||Number(a.general_number||0)-Number(b.general_number||0));
   ordersEl.innerHTML=sorted.map(o=>`<div class="order">
     <div class="order-head"><div><div class="order-code">${g(o)} ${stateLabel(o)?'— '+stateLabel(o):''}</div><div class="dest">${esc(kitchenDestination(o))}</div><div class="muted">${esc(o.created_at_local)} • ${esc(o.customer_name)} ${o.customer_phone?'• '+esc(o.customer_phone):''}</div></div><div class="total">${C(o.total_cents)}</div></div>
     ${seabraScheduledPixPending(o)?seabraScheduleBadge(o,seabraScheduleInfo(o)):""}
@@ -3746,7 +3749,10 @@ function renderOps(){
   </div>`).join('')||'<div class="card">Sem pedidos.</div>'
 }
 function kitchenImage(name,img){
-  const overrideName=Object.keys(menuImagesOverrides||{}).find(key=>kitchenNormalize(key)===kitchenNormalize(name));const overrideImage=overrideName?menuImagesOverrides[overrideName]:'';if(overrideImage && typeof overrideImage==='string')return overrideImage;if(img && typeof img==='string')return img;
+  const overrideName=Object.keys(menuImagesOverrides||{}).find(key=>kitchenNormalize(key)===kitchenNormalize(name));
+  const overrideImage=overrideName?menuImagesOverrides[overrideName]:'';
+  if(overrideImage && typeof overrideImage==='string')return overrideImage;
+  if(img && typeof img==='string')return img;
   let n=String(name||'').toLowerCase();
   const m=[
     ['filezinhos','img_002_f47e984ca15c19a0.png'],
