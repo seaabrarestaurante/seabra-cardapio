@@ -3828,6 +3828,14 @@ function kitchenImage(name,img){
     ['x-alcatra','img_018_583457c772eb723a.jpg'],
     ['x-tudo','img_019_363539e7a6852e53.jpg'],
     ['sopa','img_036_sopa.png'],
+    ['feijoada','img_032_84351f3d6b12e886.jpg'],
+    ['feijao de caldo','img_032_84351f3d6b12e886.jpg'],
+    ['feijão de caldo','img_032_84351f3d6b12e886.jpg'],
+    ['feijao tropeiro','img_049_feijao_tropeiro.png'],
+    ['feijão tropeiro','img_049_feijao_tropeiro.png'],
+    ['salada de tomate','img_050_salada_alface_tomate.png'],
+    ['salada de alface com tomate','img_050_salada_alface_tomate.png'],
+    ['salada tomate e alface','img_050_salada_alface_tomate.png'],
     ['heineken','img_035_heineken_lata.png'],
     ['cerveja','img_035_heineken_lata.png'],
     ['refrigerante','img_037_refrigerante.png'],
@@ -3882,7 +3890,7 @@ function pendingKitchenItems(order){
 }
 function hasPendingKitchenItems(order){return pendingKitchenItems(order).length>0}
 function orderHasDrink(o){return (o.items||[]).some(i=>!isKitchenItem(i))}
-function choiceImage(name){let n=String(name||'').toLowerCase().trim(),m=[['feijão tropeiro','img_049_feijao_tropeiro.png'],['feijao tropeiro','img_049_feijao_tropeiro.png'],['batata frita','img_029_838cd46b2672aef9.jpg'],['arroz','img_031_0f8465a05342bef3.jpg'],['salada tomate e alface','img_050_salada_alface_tomate.png'],['feijão','img_032_84351f3d6b12e886.jpg'],['feijao','img_032_84351f3d6b12e886.jpg']];for(const x of m)if(n.includes(x[0]))return x[1];return ''}
+function choiceImage(name){let n=String(name||'').toLowerCase().trim(),m=[['feijão tropeiro','img_049_feijao_tropeiro.png'],['feijao tropeiro','img_049_feijao_tropeiro.png'],['feijão de caldo','img_032_84351f3d6b12e886.jpg'],['feijao de caldo','img_032_84351f3d6b12e886.jpg'],['feijoada','img_032_84351f3d6b12e886.jpg'],['batata frita','img_029_838cd46b2672aef9.jpg'],['arroz','img_031_0f8465a05342bef3.jpg'],['salada tomate e alface','img_050_salada_alface_tomate.png'],['salada de tomate','img_050_salada_alface_tomate.png'],['salada de alface com tomate','img_050_salada_alface_tomate.png'],['feijão','img_032_84351f3d6b12e886.jpg'],['feijao','img_032_84351f3d6b12e886.jpg']];for(const x of m)if(n.includes(x[0]))return x[1];return ''}
 const PROD_TIME_DEFAULTS=[
   ['parmegiana',25],['carneiro',25],['alcatra acebolada',20],['filezinhos',18],
   ['completão',18],['completao',18],['cuscuz com carneiro',18],['omelete',15],

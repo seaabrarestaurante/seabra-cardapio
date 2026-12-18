@@ -1172,6 +1172,19 @@ window.SeabraMenuConfig = (() => {
 #caixa .pending-card {min-width:0;overflow-wrap:anywhere}
 #caixa .cash-head {flex-wrap:wrap}
 </style>
+<style data-seabra-module="retroactive-orders-f56">
+  .retroactive-order-card{margin:18px 0;padding:18px}
+  .retroactive-grid,.retroactive-billing-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+  .retroactive-billing-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;border:1px solid #56483d;border-radius:12px}
+  .retroactive-grid label,.retroactive-billing-grid label{display:grid;gap:6px;color:#cfc5ba;font-weight:800}
+  .retroactive-items-head,.retroactive-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+  .retroactive-items{display:grid;gap:10px;margin-top:10px}
+  .retroactive-item-row{display:grid;grid-template-columns:minmax(220px,2fr) 90px minmax(180px,1.4fr) auto;gap:10px;align-items:end;padding:12px;border:1px solid #56483d;border-radius:12px;background:#2a241f}
+  .retroactive-item-row label{display:grid;gap:6px;color:#cfc5ba;font-weight:800}
+  .retroactive-price{font-size:12px;color:#bdb1a5;padding-bottom:10px}
+  @media(max-width:900px){.retroactive-grid,.retroactive-billing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.retroactive-item-row{grid-template-columns:1fr 80px}.retroactive-item-row label:nth-child(3){grid-column:1/-1}.retroactive-item-row .retroactive-remove{grid-column:2;grid-row:2}}
+  @media(max-width:560px){.retroactive-grid,.retroactive-billing-grid{grid-template-columns:1fr}}
+</style>
 <style data-seabra-module="design-system-f55">
 :root{--ds-bg:#151311;--ds-surface:#211d1a;--ds-surface-2:#2a241f;--ds-input:#171513;--ds-text:#fff8ee;--ds-muted:#c3b8ab;--ds-primary:#d99a3c;--ds-primary-strong:#b87420;--ds-on-primary:#1d1308;--ds-accent:#198754;--ds-border:#574536;--ds-shadow:0 14px 32px rgba(0,0,0,.22);--ds-radius:16px;--ds-font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 body[data-seabra-theme="grafite"]{--ds-bg:#111317;--ds-surface:#1b1f26;--ds-surface-2:#252b35;--ds-input:#12161c;--ds-text:#f4f7fb;--ds-muted:#aab5c3;--ds-primary:#8aa4c2;--ds-primary-strong:#5f7f9f;--ds-on-primary:#0c1117;--ds-accent:#35b58a;--ds-border:#3b4654}
@@ -1320,6 +1333,51 @@ body,button,input,select,textarea{font-family:var(--ds-font)!important}body{back
     <button class="btn green" type="button" onclick="saveOrderTrackingSettings()">Salvar acompanhamento</button>
     <span class="muted" id="orderTrackingSettingsStatus" role="status"></span>
   </div>
+</div>
+
+<div class="card retroactive-order-card">
+  <div class="daily-shift-title">🕘 Lançamento retroativo</div>
+  <p class="muted">Registre pedidos antigos sem alterar o fluxo normal do cardápio. O sistema usa os preços atuais e envia o pedido para a Operação, Cozinha e Caixa.</p>
+  <form id="retroactiveOrderForm" onsubmit="saveRetroactiveOrder(event)">
+    <div class="retroactive-grid">
+      <label>Data do pedido
+        <input id="retroactiveDay" type="date" required>
+      </label>
+      <label>Horário do pedido
+        <input id="retroactiveTime" type="time" required value="19:30">
+      </label>
+      <label>Origem
+        <select id="retroactiveType"><option value="Mesa">Mesa</option><option value="Balcao">Balcão</option><option value="Retirada">Retirada</option><option value="Entrega">Entrega</option></select>
+      </label>
+      <label>Número / identificação
+        <input id="retroactiveDestinationNumber" type="number" min="0" max="999" value="1" placeholder="Ex.: 3">
+      </label>
+      <label>Nome de referência
+        <input id="retroactiveCustomer" maxlength="120" value="Lançamento retroativo" placeholder="Ex.: Sidnei">
+      </label>
+      <label>Forma de pagamento
+        <select id="retroactivePayment" onchange="syncRetroactiveBilling()"><option>Crédito</option><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Faturamento</option></select>
+      </label>
+      <label>Responsável pelo lançamento
+        <input id="retroactiveResponsible" maxlength="120" value="Marcos" required>
+      </label>
+      <label>Motivo
+        <input id="retroactiveReason" maxlength="500" value="Lançamento retroativo" required>
+      </label>
+    </div>
+    <div id="retroactiveBillingFields" class="retroactive-billing-grid" hidden>
+      <label>Empresa
+        <select id="retroactiveCompany" onchange="syncRetroactiveEmployees()"><option value="">Carregando empresas...</option></select>
+      </label>
+      <label>Empregado
+        <select id="retroactiveEmployee"><option value="">Selecione a empresa primeiro</option></select>
+      </label>
+    </div>
+    <div class="retroactive-items-head"><div><b>Itens do pedido</b><div class="muted">Para opções, separe os nomes por vírgula. Ex.: <span>Maracujá, Leite: Não</span>.</div></div><button type="button" class="btn secondary" onclick="addRetroactiveItemRow()">+ Adicionar item</button></div>
+    <div id="retroactiveItems" class="retroactive-items"></div>
+    <p id="retroactiveStatus" class="muted" role="status" aria-live="polite"></p>
+    <div class="retroactive-actions"><button type="button" class="btn secondary" onclick="clearRetroactiveForm()">Limpar itens</button><button type="submit" class="btn green">Lançar pedido retroativo</button></div>
+  </form>
 </div>
 
 <div class="card lanche-prices-card">
@@ -3483,7 +3541,7 @@ function showMgmtPane(p){
   });
 
   if(p==='daily'){
-    loadReports();loadMenuAvailability();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadCashItems();loadOrderTrackingSettings();
+    loadReports();loadMenuAvailability();loadSpecial();loadChampionsConfig();loadDrinkSettings();loadCashItems();loadOrderTrackingSettings();loadRetroactiveCatalog();
     loadMenuExtraPortionPrices();loadLanchePrices();loadMenuImages();
   }else if(p==='fiscal'){
     loadFiscalSettings();renderReceiptManagementOrders();
@@ -3773,6 +3831,14 @@ function kitchenImage(name,img){
     ['x-alcatra','img_018_583457c772eb723a.jpg'],
     ['x-tudo','img_019_363539e7a6852e53.jpg'],
     ['sopa','img_036_sopa.png'],
+    ['feijoada','img_032_84351f3d6b12e886.jpg'],
+    ['feijao de caldo','img_032_84351f3d6b12e886.jpg'],
+    ['feijão de caldo','img_032_84351f3d6b12e886.jpg'],
+    ['feijao tropeiro','img_049_feijao_tropeiro.png'],
+    ['feijão tropeiro','img_049_feijao_tropeiro.png'],
+    ['salada de tomate','img_050_salada_alface_tomate.png'],
+    ['salada de alface com tomate','img_050_salada_alface_tomate.png'],
+    ['salada tomate e alface','img_050_salada_alface_tomate.png'],
     ['heineken','img_035_heineken_lata.png'],
     ['cerveja','img_035_heineken_lata.png'],
     ['refrigerante','img_037_refrigerante.png'],
@@ -3827,7 +3893,7 @@ function pendingKitchenItems(order){
 }
 function hasPendingKitchenItems(order){return pendingKitchenItems(order).length>0}
 function orderHasDrink(o){return (o.items||[]).some(i=>!isKitchenItem(i))}
-function choiceImage(name){let n=String(name||'').toLowerCase().trim(),m=[['feijão tropeiro','img_049_feijao_tropeiro.png'],['feijao tropeiro','img_049_feijao_tropeiro.png'],['batata frita','img_029_838cd46b2672aef9.jpg'],['arroz','img_031_0f8465a05342bef3.jpg'],['salada tomate e alface','img_050_salada_alface_tomate.png'],['feijão','img_032_84351f3d6b12e886.jpg'],['feijao','img_032_84351f3d6b12e886.jpg']];for(const x of m)if(n.includes(x[0]))return x[1];return ''}
+function choiceImage(name){let n=String(name||'').toLowerCase().trim(),m=[['feijão tropeiro','img_049_feijao_tropeiro.png'],['feijao tropeiro','img_049_feijao_tropeiro.png'],['feijão de caldo','img_032_84351f3d6b12e886.jpg'],['feijao de caldo','img_032_84351f3d6b12e886.jpg'],['feijoada','img_032_84351f3d6b12e886.jpg'],['batata frita','img_029_838cd46b2672aef9.jpg'],['arroz','img_031_0f8465a05342bef3.jpg'],['salada tomate e alface','img_050_salada_alface_tomate.png'],['salada de tomate','img_050_salada_alface_tomate.png'],['salada de alface com tomate','img_050_salada_alface_tomate.png'],['feijão','img_032_84351f3d6b12e886.jpg'],['feijao','img_032_84351f3d6b12e886.jpg']];for(const x of m)if(n.includes(x[0]))return x[1];return ''}
 const PROD_TIME_DEFAULTS=[
   ['parmegiana',25],['carneiro',25],['alcatra acebolada',20],['filezinhos',18],
   ['completão',18],['completao',18],['cuscuz com carneiro',18],['omelete',15],
@@ -6636,6 +6702,63 @@ async function saveOrderTrackingSettings(){
   const payload={enabled:enabled.checked,base_minutes:Math.min(120,Math.max(1,Number(base.value||25))),minutes_per_order:Math.min(30,Math.max(0,Number(perOrder.value||4)))};
   try{const data=await api('/order-tracking-settings',{method:'PATCH',body:JSON.stringify(payload)});orderTrackingSettings=data.settings||payload;if(status)status.textContent='Acompanhamento salvo.'}
   catch(error){if(status)status.textContent='Não foi possível salvar. Tente novamente.';alert(error.message||'Não foi possível salvar o acompanhamento.')}
+}
+let retroactiveCatalog=[],retroactiveCompanies=[];
+function retroactiveMoney(cents){return BRL(Number(cents||0)/100)}
+function retroactiveItemOptions(selected=''){
+  const groups={};
+  for(const item of retroactiveCatalog)(groups[item.category||'Outros']??=[]).push(item);
+  let html='<option value="">Selecione um item...</option>';
+  for(const [category,items] of Object.entries(groups)){
+    html+=`<optgroup label="${esc(category)}">`;
+    html+=items.sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR')).map(item=>`<option value="${esc(item.id)}" ${String(item.id)===String(selected)?'selected':''}>${esc(item.name)} — ${retroactiveMoney(item.price_cents)}</option>`).join('');
+    html+='</optgroup>';
+  }
+  return html
+}
+function addRetroactiveItemRow(data={}){
+  const box=document.getElementById('retroactiveItems');if(!box)return;
+  const row=document.createElement('div');row.className='retroactive-item-row';
+  const item=retroactiveCatalog.find(x=>String(x.id)===String(data.menu_id));
+  row.innerHTML=`<label>Produto / item<select data-retro-menu onchange="updateRetroactiveRow(this)">${retroactiveItemOptions(data.menu_id||'')}</select></label>
+    <label>Quantidade<input data-retro-qty type="number" min="1" max="50" step="1" value="${Math.max(1,Math.floor(Number(data.quantity||1)))}"></label>
+    <label>Opções / observação<input data-retro-choices value="${esc((data.choices||[]).join(', '))}" placeholder="Ex.: Maracujá, Leite: Não"></label>
+    <div><div class="retroactive-price" data-retro-price>${item?retroactiveMoney(item.price_cents):'Selecione o item'}</div><button type="button" class="btn secondary retroactive-remove" onclick="this.closest('.retroactive-item-row').remove()">Remover</button></div>`;
+  box.appendChild(row);updateRetroactiveRow(row.querySelector('[data-retro-menu]'))
+}
+function updateRetroactiveRow(select){
+  const row=select?.closest('.retroactive-item-row'),item=retroactiveCatalog.find(x=>String(x.id)===String(select?.value));
+  if(row){const price=row.querySelector('[data-retro-price]');if(price)price.textContent=item?retroactiveMoney(item.price_cents):'Selecione o item'}
+}
+function syncRetroactiveEmployees(){
+  const company=document.getElementById('retroactiveCompany'),employee=document.getElementById('retroactiveEmployee');if(!company||!employee)return;
+  const selected=retroactiveCompanies.find(x=>x.company_key===company.value),current=employee.value;
+  employee.innerHTML='<option value="">Selecione o empregado...</option>'+(selected?.employees||[]).map(x=>`<option value="${esc(x.employee_key)}">${esc(x.name)}${x.code?' — '+esc(x.code):''}</option>`).join('');
+  if([...employee.options].some(x=>x.value===current))employee.value=current
+}
+function syncRetroactiveBilling(){
+  const box=document.getElementById('retroactiveBillingFields'),isBilling=String(document.getElementById('retroactivePayment')?.value||'').toLowerCase()==='faturamento';
+  if(box)box.hidden=!isBilling;if(isBilling)syncRetroactiveEmployees()
+}
+async function loadRetroactiveCatalog(){
+  const status=document.getElementById('retroactiveStatus');
+  const day=document.getElementById('retroactiveDay');if(day&&!day.value)day.value=nowISO();
+  try{
+    const data=await api('/staff-orders/retroactive-catalog');retroactiveCatalog=Array.isArray(data.items)?data.items:[];retroactiveCompanies=Array.isArray(data.companies)?data.companies:[];
+    const company=document.getElementById('retroactiveCompany');
+    if(company)company.innerHTML='<option value="">Selecione a empresa...</option>'+retroactiveCompanies.map(x=>`<option value="${esc(x.company_key)}">${esc(x.name)}${x.cnpj?' — '+esc(x.cnpj):''}</option>`).join('');
+    const items=document.getElementById('retroactiveItems');if(items&&!items.children.length)addRetroactiveItemRow();
+    syncRetroactiveBilling();if(status)status.textContent='Catálogo e empresas carregados.';
+  }catch(error){if(status)status.textContent=error.message||'Não foi possível carregar o catálogo retroativo.';console.warn('Lançamento retroativo:',error)}
+}
+function clearRetroactiveForm(){const items=document.getElementById('retroactiveItems');if(items){items.innerHTML='';addRetroactiveItemRow()}document.getElementById('retroactiveCustomer').value='Lançamento retroativo';document.getElementById('retroactivePayment').value='Crédito';document.getElementById('retroactiveCompany').value='';syncRetroactiveEmployees();syncRetroactiveBilling()}
+async function saveRetroactiveOrder(event){
+  event?.preventDefault();
+  const status=document.getElementById('retroactiveStatus'),items=[...document.querySelectorAll('#retroactiveItems .retroactive-item-row')].map(row=>({menu_id:row.querySelector('[data-retro-menu]')?.value||'',quantity:Math.max(1,Math.floor(Number(row.querySelector('[data-retro-qty]')?.value||1))),choices:String(row.querySelector('[data-retro-choices]')?.value||'').split(',').map(x=>x.trim()).filter(Boolean)})).filter(x=>x.menu_id);
+  if(!items.length){if(status)status.textContent='Adicione pelo menos um item.';return}
+  const payload={day:document.getElementById('retroactiveDay')?.value,time:document.getElementById('retroactiveTime')?.value,destination_type:document.getElementById('retroactiveType')?.value,destination_number:Number(document.getElementById('retroactiveDestinationNumber')?.value||0),customer_name:document.getElementById('retroactiveCustomer')?.value||'',payment_method:document.getElementById('retroactivePayment')?.value||'Crédito',responsible_name:document.getElementById('retroactiveResponsible')?.value||'',reason:document.getElementById('retroactiveReason')?.value||'',billing_company_key:document.getElementById('retroactiveCompany')?.value||'',billing_employee_key:document.getElementById('retroactiveEmployee')?.value||'',items};
+  if(status)status.textContent='Gravando lançamento...';
+  try{const data=await api('/staff-orders/retroactive',{method:'POST',body:JSON.stringify(payload)});if(status)status.textContent=`Pedido ${g(data.order)} lançado com sucesso. Total ${C(data.order.total_cents)}.`;clearRetroactiveForm();await loadOrders()}catch(error){if(status)status.textContent=error.message||'Não foi possível lançar o pedido retroativo.'}
 }
 function loadDailyShiftSettings(){
   try{

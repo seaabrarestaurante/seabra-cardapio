@@ -286,7 +286,7 @@ const f123PortionKeys = new Map([
 for(const item of F123_CASH_CATALOG){
   const priceUpdates={'Chapada Diamantina':2299,'Omelete de Frango':2399,'Omelete de Carne do Sol':2999,'Tapioca de Frango':2199,'Tapioca de Carne do Sol':2899};
   if(Number.isInteger(priceUpdates[item.name])) item.price_cents=priceUpdates[item.name];
-  item.options=(item.options||[]).filter(name=>name!=='Salada de tomate'&&!/^feijão/i.test(name)).map(name=>name==='Salada de alface com tomate'?'Salada Tomate e Alface':name);
+  item.options=(item.options||[]).filter(name=>name!=='Salada de tomate').map(name=>name==='Salada de alface com tomate'?'Salada Tomate e Alface':name);
   if(item.name==='Salada de alface com tomate'){
     item.id='Salada Tomate e Alface';
     item.name='Salada Tomate e Alface';
@@ -565,6 +565,8 @@ function f123CashMenuChoices(product, input) {
   if(product.kind==='exec'){
     const sides=match(product.options);
     if(sides.length<1||sides.length>3)throw paymentError('Escolha de 1 a 3 acompanhamentos para '+product.name+'.');
+    const beans=sides.filter(side=>side==='Feijão de caldo'||side==='Feijão tropeiro');
+    if(beans.length>1)throw paymentError('Escolha somente um tipo de feijão para '+product.name+'.');
     if(/parmegiana/i.test(product.name))one(['Proteína: Carne','Proteína: Frango'],'a proteína');
     if(product.name==='Alcatra Acebolada')one(temperatures,'o ponto da carne');
   }
