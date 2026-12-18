@@ -1,6 +1,6 @@
 {
-  // Publicação automatizada pelo Cloudflare Workers Builds - 04/12/2026  
-"$schema": "./node_modules/wrangler/config-schema.json",
+  // Configuração usada pelo Cloudflare Workers Builds e pelas prévias da branch.
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "pagbanktoken",
   "main": "WORKER_PAGBANK_GAMA_F124.js",
   "compatibility_date": "2026-12-03",
@@ -10,9 +10,6 @@
       "database_name": "seabra-pedidos",
       "database_id": "8ee18ed5-980a-4f2d-a8e4-265816d5bc4e"
     }
-  ]
+  ],
+  "previews": {}
 }
-
-// Disparo de publicação corrigida - 14/12/2026
-
-// Disparo do Worker publico - 14/12/2026
