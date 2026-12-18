@@ -4566,7 +4566,15 @@ async function billingRoute(request,env,url,headers){
   return null;
 }
 
-const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});if(u.pathname==="/payment-methods"&&q.method==="GET")return J({ok:true,pix:true,card:Boolean(e.PAGBANK_TOKEN),card_confirmation:'pagbank_webhook'},200,h);
+const seabraWorker={async fetch(q,e,ctx){let u=new URL(q.url),o=q.headers.get("Origin"),h={"Access-Control-Allow-Origin":corsOrigin(o),"Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-Calendar-Key, X-Pix-Cash-Key, X-Report-Admin-Key","Vary":"Origin","Cache-Control":"no-store"};if(q.method==="OPTIONS")return new Response(null,{status:204,headers:h});
+ const frontendHost=!u.hostname.toLowerCase().includes("pagbanktoken");
+ const staticPage=u.pathname==="/"||u.pathname==="/index.html"||u.pathname==="/painel"||u.pathname==="/painel/"||u.pathname==="/painel/index.html"||u.pathname==="/painel.html";
+ const staticFile=/\.(?:html?|css|js|json|png|jpe?g|webp|gif|svg|ico|txt|woff2?)$/i.test(u.pathname);
+ if(e.ASSETS&&frontendHost&&(staticPage||staticFile)&&["GET","HEAD"].includes(q.method)){
+   const assetPath=u.pathname==="/"?"/index.html":(u.pathname==="/painel"||u.pathname==="/painel/"?"/painel/index.html":u.pathname);
+   return e.ASSETS.fetch(new Request(new URL(assetPath,u.origin),q));
+ }
+ if(u.pathname==="/payment-methods"&&q.method==="GET")return J({ok:true,pix:true,card:Boolean(e.PAGBANK_TOKEN),card_confirmation:'pagbank_webhook'},200,h);
  try{
  const skewerSettingsResponse=await f124SkewerRoute(q,e,u,h);
  if(skewerSettingsResponse)return skewerSettingsResponse;
