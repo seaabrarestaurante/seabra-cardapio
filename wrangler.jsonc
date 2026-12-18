@@ -1,5 +1,5 @@
-// Build trigger: produção usa a branch main
 {
+  // Configuração usada pelo Cloudflare Workers Builds e pelas prévias da branch.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "pagbanktoken",
   "main": "WORKER_PAGBANK_GAMA_F124.js",
@@ -11,16 +11,5 @@
       "database_id": "8ee18ed5-980a-4f2d-a8e4-265816d5bc4e"
     }
   ],
-  "previews": {
-    "d1_databases": [
-      {
-        "binding": "ORDER_DB",
-        "database_id": "8ee18ed5-980a-4f2d-a8e4-265816d5bc4e"
-      }
-    ]
-  },
-  "assets": {
-    "directory": ".",
-    "binding": "ASSETS"
-  }
+  "previews": {}
 }

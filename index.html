@@ -1306,8 +1306,9 @@ function skewerPhoto(id) {
 })();
 
 function menuPhotoFocusClass(name){
-  const key=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-  return key==='chapada diamantina'||key==='cuscuz com carneiro'?' menu-photo-focus':'';
+  // Essas fotos devem seguir exatamente o mesmo enquadramento das demais.
+  // O modo "focus" cortava/esticava as imagens de Cuscuz e Chapada.
+  return '';
 }
 function render(filter=''){menu.innerHTML='';cats.innerHTML='';Object.entries(data).forEach(([cat,items])=>{let show=items.filter(x=>isMenuAvailable(x[0])&&(x[0]+' '+x[2]).toLowerCase().includes(filter.toLowerCase()));if(show.length){let b=document.createElement('button');b.textContent=cat;b.onclick=()=>document.getElementById('s-'+cat.replace(/\W/g,'')).scrollIntoView({behavior:'smooth'});cats.appendChild(b);let s=document.createElement('section');s.className='section';s.id='s-'+cat.replace(/\W/g,'');s.innerHTML='<h2>'+cat+'</h2>';show.forEach(x=>{let d=document.createElement('div');d.className='item';d.innerHTML=(x[3]?`<img class="menu-photo${menuPhotoFocusClass(x[0])}" src="${firstImg(x[3])}" alt="${x[0]}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<div class="ph">SEABRA<br>RESTAURANTE</div>`)+`<div><h3>${x[0]}</h3><div class="desc">${x[2]}</div><div class="price">${x[1]?BRL(x[1]):'Consultar'}</div></div>`;d.onclick=()=>openItem(x);s.appendChild(d)});menu.appendChild(s)}if(cat==='Lanches')SeabraSkewers.renderSection(filter)});ensureMerceariaTab()}render();q.oninput=e=>render(e.target.value);
 function choiceButtons(name,values,onchange=''){
@@ -1502,7 +1503,8 @@ function bindMenuPaidExtras(product, options) {
 function openItem(x){
   let opts='';
   if(x[4]=='exec'){
-    opts='<b>Escolha de 1 a 3 acompanhamentos incluídos:</b>'+accomp.map(a=>`<label><input type="checkbox" name="op" value="${a}"> ${a}</label>`).join('');
+    const sides=accompOptionsFor(x);
+    opts='<b>Escolha de 1 a 3 acompanhamentos incluídos:</b>'+sides.map(a=>`<label><input type="checkbox" name="op" value="${a}" ${beanSides.includes(a)?'data-bean-side onchange="toggleBeanSide(this)"':''}> ${a}</label>`).join('');
     if(x[0]==='Frango ou Carne à Parmegiana'){
       opts='<b class="choice-title">Parmegiana de carne ou frango?</b>'+choiceButtons('prot',['Carne','Frango'])+opts;
     }
@@ -1530,6 +1532,18 @@ function openItem(x){
   modal.style.display='flex';renderFiscalRequestArea();
   window.current=x;
   bindMenuPaidExtras(x,paidExtras);
+}
+
+const beanSides=['Feijão de caldo','Feijão tropeiro'];
+function accompOptionsFor(item){
+  const special=['Filezinhos de Frango','Alcatra Acebolada','Frango ou Carne à Parmegiana'].includes(String(item?.[0]||''));
+  return special?[...accomp,...beanSides]:accomp;
+}
+function toggleBeanSide(input){
+  if(!input.checked)return;
+  sheet.querySelectorAll('input[name="op"][data-bean-side]').forEach(other=>{
+    if(other!==input)other.checked=false;
+  });
 }
 
 function menuItemUsesQuantity(item) {
@@ -1570,6 +1584,7 @@ function add(action='more'){
 
   if(x[0]==='Frango ou Carne à Parmegiana'&&!['Carne','Frango'].includes(prot)){alert('Escolha carne ou frango para a parmegiana.');return}
   if(x[4]==='exec'&&(accompChoices.length<1||accompChoices.length>3)){alert('Escolha de 1 a 3 acompanhamentos incluídos.');return}
+  if(x[4]==='exec'&&accompChoices.filter(choice=>beanSides.includes(choice)).length>1){alert('Escolha somente um tipo de feijão.');return}
   if(x[0]=='Alcatra Acebolada'&&!point){alert('Escolha o ponto da carne.');return}
   if(['salada','chapada'].includes(x[4])&&!prot){alert('Escolha uma opção.');return}
   if(x[4]=='completao'&&!prot){alert('Escolha a proteína.');return}
