@@ -3806,9 +3806,16 @@ function renderOps(){
       `<b>Cancelado por:</b> ${esc(o.cancelled_by)}<br><b>Motivo:</b> ${esc(o.cancel_reason)}${o.record_state==='cancelled'?`<div class="actions" style="margin-top:8px"><button class="btn green" data-reactivate-cancelled="${esc(o.order_key)}" onclick="openCancelledReactivation(this)">Reativar pedido</button></div>`:''}`}</div></div>
   </div>`).join('')||'<div class="card">Sem pedidos.</div>'
 }
+function kitchenAssetUrl(value){
+  const raw=String(value||'').trim();
+  if(!raw)return '';
+  if(/^data:image\//i.test(raw)||/^https?:\/\//i.test(raw)||raw.startsWith('/'))return raw;
+  return '/'+raw.replace(/^\.\//,'');
+}
 function kitchenImage(name,img){
-  if(img && typeof img==='string')return img;
-  let n=String(name||'').toLowerCase();
+  const supplied=kitchenAssetUrl(img);
+  if(supplied)return supplied;
+  let n=kitchenNormalize(name);
   const m=[
     ['filezinhos','img_002_f47e984ca15c19a0.png'],
     ['alcatra acebolada','img_003_468860526f7fe191.png'],
@@ -3866,7 +3873,7 @@ function kitchenImage(name,img){
     ['cabo para iphone','img_045_kit_carregamento.png'],
     ['cabo para samsung','img_045_kit_carregamento.png']
   ];
-  for(const x of m)if(n.includes(x[0]))return x[1];
+  for(const x of m)if(n.includes(kitchenNormalize(x[0])))return kitchenAssetUrl(x[1]);
   return '';
 }
 function kitchenCategory(i){return String(i?.category||i?.category_name||i?.product_category||i?.group||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
@@ -3890,7 +3897,22 @@ function pendingKitchenItems(order){
 }
 function hasPendingKitchenItems(order){return pendingKitchenItems(order).length>0}
 function orderHasDrink(o){return (o.items||[]).some(i=>!isKitchenItem(i))}
-function choiceImage(name){let n=String(name||'').toLowerCase().trim(),m=[['feijão tropeiro','img_049_feijao_tropeiro.png'],['feijao tropeiro','img_049_feijao_tropeiro.png'],['feijão de caldo','img_032_84351f3d6b12e886.jpg'],['feijao de caldo','img_032_84351f3d6b12e886.jpg'],['feijoada','img_032_84351f3d6b12e886.jpg'],['batata frita','img_029_838cd46b2672aef9.jpg'],['arroz','img_031_0f8465a05342bef3.jpg'],['salada tomate e alface','img_050_salada_alface_tomate.png'],['salada de tomate','img_050_salada_alface_tomate.png'],['salada de alface com tomate','img_050_salada_alface_tomate.png'],['feijão','img_032_84351f3d6b12e886.jpg'],['feijao','img_032_84351f3d6b12e886.jpg']];for(const x of m)if(n.includes(x[0]))return x[1];return ''}
+function choiceImage(name){
+  const n=kitchenNormalize(name),m=[
+    ['feijao tropeiro','img_049_feijao_tropeiro.png'],
+    ['feijao de caldo','img_032_84351f3d6b12e886.jpg'],
+    ['feijoada','img_032_84351f3d6b12e886.jpg'],
+    ['batata frita','img_029_838cd46b2672aef9.jpg'],
+    ['arroz','img_031_0f8465a05342bef3.jpg'],
+    ['salada tomate e alface','img_050_salada_alface_tomate.png'],
+    ['salada de tomate e alface','img_050_salada_alface_tomate.png'],
+    ['salada de alface com tomate','img_050_salada_alface_tomate.png'],
+    ['salada de tomate','img_050_salada_alface_tomate.png'],
+    ['feijao','img_032_84351f3d6b12e886.jpg']
+  ];
+  for(const x of m)if(n.includes(x[0]))return kitchenAssetUrl(x[1]);
+  return '';
+}
 const PROD_TIME_DEFAULTS=[
   ['parmegiana',25],['carneiro',25],['alcatra acebolada',20],['filezinhos',18],
   ['completão',18],['completao',18],['cuscuz com carneiro',18],['omelete',15],
